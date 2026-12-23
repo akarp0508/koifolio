@@ -36,7 +36,7 @@ export function Instruments() {
           collection="instruments"
           title={edited ? "Edit instrument" : "New instrument"}
           record={edited}
-          fields={{ sector: { label: `Sector${sectors.length ? ` (used: ${sectors.join(", ")})` : ""}` }, currency: { hidden: true } }}
+          fields={{ sector: { label: `Sector${sectors.length ? ` (used: ${sectors.join(", ")})` : ""}` }, symbol: { hidden: true }, currency: { hidden: true } }}
           onClose={() => setEditing(null)}
         />
       )}
