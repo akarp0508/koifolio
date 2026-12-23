@@ -20,10 +20,28 @@ export const instrumentSchema = z.object({
 // One note per instrument; the document id is the instrument id.
 export const noteSchema = z.object({ title: z.string().default("") });
 
+export const transactionTypes = ["buy", "sell", "dividend", "deposit", "withdrawal", "fee", "opening"] as const;
+
+// One collection for every type; each type uses only the fields it needs:
+// buy/sell: instrument, quantity, unitPrice, fee. dividend: instrument, amount (gross), taxWithheld.
+// deposit/withdrawal/fee/opening: amount.
+export const transactionSchema = z.object({
+  type: z.enum(transactionTypes),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), // YYYY-MM-DD
+  accountId: z.string().min(1),
+  instrumentId: z.string().optional(),
+  quantity: z.number().optional(),
+  unitPrice: z.number().optional(),
+  fee: z.number().optional(),
+  amount: z.number().optional(),
+  taxWithheld: z.number().optional(),
+});
+
 export const collections = {
   accounts: records(accountSchema),
   instruments: records(instrumentSchema),
   notes: documents(noteSchema),
+  transactions: records(transactionSchema),
 };
 
 export const app = createKoiApp({
