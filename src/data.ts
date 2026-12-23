@@ -1,4 +1,4 @@
-import { records } from "koi-core";
+import { documents, records } from "koi-core";
 import { createKoiApp } from "koi-core/app";
 import { z } from "zod";
 
@@ -9,8 +9,21 @@ export const accountSchema = z.object({
   taxRate: z.number().min(0).max(100).optional(), // percent, unused until the tax batch
 });
 
+export const instrumentSchema = z.object({
+  ticker: z.string().min(1),
+  name: z.string().default(""),
+  sector: z.string().default(""), // free text
+  risk: z.enum(["low", "medium", "high"]).default("medium"),
+  currency: z.string().optional(), // found by the price fetcher
+});
+
+// One note per instrument; the document id is the instrument id.
+export const noteSchema = z.object({ title: z.string().default("") });
+
 export const collections = {
   accounts: records(accountSchema),
+  instruments: records(instrumentSchema),
+  notes: documents(noteSchema),
 };
 
 export const app = createKoiApp({
@@ -21,4 +34,4 @@ export const app = createKoiApp({
   collections,
 });
 
-export const { start, KoiShell, useCollection, useSingle, RecordModal } = app;
+export const { start, KoiShell, useCollection, useSingle, useDocuments, RecordModal } = app;
