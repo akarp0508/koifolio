@@ -1,0 +1,112 @@
+// Pure portfolio calculations: no screen code, so screens and AI tools share them.
+
+export type CostMethod = "average" | "fifo";
+
+export type Tx = {
+  id: string;
+  type: "buy" | "sell" | "dividend" | "deposit" | "withdrawal" | "fee" | "opening";
+  date: string;
+  accountId: string;
+  instrumentId?: string;
+  quantity?: number;
+  unitPrice?: number;
+  fee?: number;
+  amount?: number;
+  taxWithheld?: number;
+};
+
+export type Position = {
+  accountId: string;
+  instrumentId: string;
+  quantity: number;
+  /** What the open quantity cost, fees included. */
+  cost: number;
+  avgCost: number;
+  realizedGain: number;
+  /** Net dividends received. */
+  dividends: number;
+  /** Sold more than was held at some point. */
+  oversold: boolean;
+};
+
+export type Account = { id: string; costMethod: CostMethod };
+
+type Lot = { quantity: number; unitCost: number };
+
+/** Buys before sells on the same day, so a same-day round trip is not oversold. */
+const byDate = (a: Tx, b: Tx) => a.date.localeCompare(b.date) || Number(a.type === "sell") - Number(b.type === "sell");
+
+/** Takes `quantity` out of the lots and returns what it cost. FIFO takes the oldest lots, average takes the mean cost. */
+function takeFromLots(lots: Lot[], quantity: number, method: CostMethod): { cost: number; missing: number } {
+  let remaining = quantity;
+  let cost = 0;
+  if (method === "average") {
+    const held = lots.reduce((sum, lot) => sum + lot.quantity, 0);
+    const mean = held > 0 ? lots.reduce((sum, lot) => sum + lot.quantity * lot.unitCost, 0) / held : 0;
+    const taken = Math.min(held, quantity);
+    for (const lot of lots) lot.quantity -= (lot.quantity / held) * taken;
+    return { cost: taken * mean, missing: quantity - taken };
+  }
+  for (const lot of lots) {
+    const taken = Math.min(lot.quantity, remaining);
+    lot.quantity -= taken;
+    remaining -= taken;
+    cost += taken * lot.unitCost;
+    if (remaining <= 0) break;
+  }
+  return { cost, missing: remaining };
+}
+
+export function computePositions(transactions: Tx[], accounts: Account[]): Position[] {
+  const method = new Map(accounts.map((account) => [account.id, account.costMethod]));
+  const lotsByKey = new Map<string, Lot[]>();
+  const positions = new Map<string, Position>();
+
+  for (const tx of [...transactions].sort(byDate)) {
+    if (!tx.instrumentId || !["buy", "sell", "dividend"].includes(tx.type)) continue;
+    const key = `${tx.accountId}|${tx.instrumentId}`;
+    const position = positions.get(key) ?? { accountId: tx.accountId, instrumentId: tx.instrumentId, quantity: 0, cost: 0, avgCost: 0, realizedGain: 0, dividends: 0, oversold: false };
+    const lots = lotsByKey.get(key) ?? [];
+    const quantity = tx.quantity ?? 0;
+    const gross = quantity * (tx.unitPrice ?? 0);
+
+    if (tx.type === "buy") {
+      lots.push({ quantity, unitCost: quantity > 0 ? (gross + (tx.fee ?? 0)) / quantity : 0 });
+    } else if (tx.type === "sell") {
+      const { cost, missing } = takeFromLots(lots, quantity, method.get(tx.accountId) ?? "average");
+      const sold = quantity - missing;
+      const proceeds = quantity > 0 ? ((gross - (tx.fee ?? 0)) * sold) / quantity : 0;
+      position.realizedGain += proceeds - cost;
+      if (missing > 1e-9) position.oversold = true;
+    } else {
+      position.dividends += (tx.amount ?? 0) - (tx.taxWithheld ?? 0);
+    }
+
+    lotsByKey.set(key, lots);
+    position.quantity = lots.reduce((sum, lot) => sum + lot.quantity, 0);
+    position.cost = lots.reduce((sum, lot) => sum + lot.quantity * lot.unitCost, 0);
+    position.avgCost = position.quantity > 0 ? position.cost / position.quantity : 0;
+    positions.set(key, position);
+  }
+  return [...positions.values()];
+}
+
+/** Cash per account, from its transactions only (never stored). */
+export function cashBalances(transactions: Tx[]): Map<string, number> {
+  const cash = new Map<string, number>();
+  for (const tx of transactions) {
+    const gross = (tx.quantity ?? 0) * (tx.unitPrice ?? 0);
+    const amount = tx.amount ?? 0;
+    const change = {
+      buy: -(gross + (tx.fee ?? 0)),
+      sell: gross - (tx.fee ?? 0),
+      dividend: amount - (tx.taxWithheld ?? 0),
+      deposit: amount,
+      opening: amount,
+      withdrawal: -amount,
+      fee: -amount,
+    }[tx.type];
+    cash.set(tx.accountId, (cash.get(tx.accountId) ?? 0) + change);
+  }
+  return cash;
+}
