@@ -67,6 +67,7 @@ export const app = createKoiApp({
   title: "Koifolio",
   id: "dev.koi.koifolio", // the app id on the system and in app stores
   window: { width: 1100, height: 720 },
+  network: true, // prices come from bankier
   collections,
   about:
     "A local portfolio tracker. Accounts hold transactions (buy, sell, dividend, deposit, withdrawal, fee, opening balance) that point to instruments by id. " +
@@ -74,4 +75,4 @@ export const app = createKoiApp({
   tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", prices: false, settings: false },
 });
 
-export const { start, KoiShell, useCollection, useSingle, useDocuments, RecordModal } = app;
+export const { start, KoiShell, useCollection, useSingle, useDocuments, RecordModal, fetch } = app;
