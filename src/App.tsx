@@ -1,5 +1,6 @@
 import { NavItem } from "koi-ui";
 import { useEffect, useState } from "react";
+import { PriceUpdates } from "./prices/PriceUpdates";
 import { KoiShell } from "./data";
 import { Accounts } from "./pages/Accounts";
 import { Transactions } from "./pages/Transactions";
@@ -29,7 +30,9 @@ export function App() {
         <NavItem key={id} href={`#${id}`} active={id === page}>{pages[id].label}</NavItem>
       ))}
     >
-      <Page />
+      <PriceUpdates>
+        <Page />
+      </PriceUpdates>
     </KoiShell>
   );
 }

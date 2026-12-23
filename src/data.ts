@@ -14,6 +14,7 @@ export const instrumentSchema = z.object({
   name: z.string().default(""),
   sector: z.string().default(""), // free text
   risk: z.enum(["low", "medium", "high"]).default("medium"),
+  symbol: z.string().optional(), // the price source's own symbol, found by the price fetcher
   currency: z.string().optional(), // found by the price fetcher
 });
 
@@ -37,11 +38,21 @@ export const transactionSchema = z.object({
   taxWithheld: z.number().optional(),
 });
 
+// The latest price of one instrument; any device that fetches updates it.
+export const priceSchema = z.object({
+  instrumentId: z.string(),
+  price: z.number(),
+  currency: z.string(),
+  fetchedAt: z.string(), // ISO time of the fetch
+  source: z.string(),
+});
+
 export const collections = {
   accounts: records(accountSchema),
   instruments: records(instrumentSchema),
   notes: documents(noteSchema),
   transactions: records(transactionSchema),
+  prices: records(priceSchema),
 };
 
 export const app = createKoiApp({
