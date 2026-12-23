@@ -1,3 +1,4 @@
+import { fetch } from "../data";
 import type { PriceProvider } from "./provider";
 
 // Bankier's public quote endpoints are undocumented, so every answer is read defensively.
@@ -5,7 +6,7 @@ const BASE = "https://api.bankier.pl/quotes/public";
 const SEARCH_GROUPS = ["companies", "etfs", "foreign_companies"]; // most specific first
 const BATCH_SIZE = 50;
 
-// Plain fetch for now. The webview's CORS rules may block it: koi-core issue #75 (built-in fetch).
+// The app's own fetch (koi-core `network: true`), which isn't blocked by CORS.
 async function getJson(path: string, params: Record<string, string>): Promise<any> {
   const response = await fetch(`${BASE}${path}?${new URLSearchParams(params)}`);
   if (!response.ok) throw new Error(`Bankier answered ${response.status}`);
