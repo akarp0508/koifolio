@@ -1,4 +1,4 @@
-import { documents, records } from "koi-core";
+import { documents, records, single } from "koi-core";
 import { createKoiApp } from "koi-core/app";
 import { z } from "zod";
 
@@ -47,12 +47,18 @@ export const priceSchema = z.object({
   source: z.string(),
 });
 
+export const settingsSchema = z.object({
+  baseCurrency: z.string().length(3).default("PLN"),
+  language: z.string().default("en"),
+});
+
 export const collections = {
   accounts: records(accountSchema),
   instruments: records(instrumentSchema),
   notes: documents(noteSchema),
   transactions: records(transactionSchema),
   prices: records(priceSchema),
+  settings: single(settingsSchema),
 };
 
 export const app = createKoiApp({
