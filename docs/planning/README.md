@@ -39,9 +39,9 @@ Only what the user has agreed. Built up step by step.
 
 ## Open
 
-- **koi-core documents are planned but not built yet** (checked in its source). A koi-core issue is to be raised for them.
 Nothing below is decided. Plan these with the user, one topic at a time:
 
+- **koi-core documents are planned but not built yet** (checked in its source), and instrument notes wait for them: koi-core issue #32.
 - **Automatic prices:** network permissions on desktop and Android (checked when building).
 - **Server-shaped features:** multi-user login, the review step for agent changes (the MCP server itself is replaced by koi-core's AI layer), the Docker stack, Git backup. Drop, replace or keep in another form (e.g. the plain-text export may become the main storage).
 - **Data model details:** exact fields and schemas per collection, to be settled when each piece is built.
