@@ -1,8 +1,9 @@
 import { Button, Chip, Heading, Stack, StatTile, StatTiles, Table } from "koi-ui";
 import { useState } from "react";
 import { cashBalances, computePositions } from "../calc/positions";
-import { useCollection, useSingle } from "../data";
+import { useCollection } from "../data";
 import { PositionChart } from "./PositionChart";
+import { useFx } from "../fx/FxRates";
 import { STALE_AFTER_MS, usePriceUpdates } from "../prices/PriceUpdates";
 
 const money = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -18,8 +19,8 @@ export function Portfolio() {
   const { records: accounts } = useCollection("accounts");
   const { records: instruments } = useCollection("instruments");
   const { records: prices } = useCollection("prices");
-  const { value: settings } = useSingle("settings");
   const { refresh, refreshing, error } = usePriceUpdates();
+  const { toBase, baseCurrency } = useFx();
   const [charted, setCharted] = useState<{ instrumentId: string; ticker: string } | null>(null);
 
   const tickers = new Map(instruments.map((instrument) => [instrument.id, instrument.ticker]));
@@ -30,6 +31,9 @@ export function Portfolio() {
   const rows = open.map((position) => {
     const price = priceOf.get(position.instrumentId);
     const value = price ? position.quantity * price.price : undefined;
+    const accountCurrency = accounts.find((account) => account.id === position.accountId)?.currency ?? baseCurrency;
+    const valueBase = price && value !== undefined ? toBase(value, price.currency) : undefined;
+    const costBase = toBase(position.cost, accountCurrency);
     return {
       key: `${position.accountId}|${position.instrumentId}`,
       instrumentId: position.instrumentId,
@@ -43,21 +47,25 @@ export function Portfolio() {
       price,
       value,
       gain: value === undefined ? undefined : value - position.cost,
+      valueBase,
+      gainBase: valueBase !== undefined && costBase !== undefined ? valueBase - costBase : undefined,
+      costBase,
       weight: 0,
       oversold: position.oversold,
     };
   });
 
-  // Without exchange rates (a later batch), totals only count what is in the base currency.
-  const counted = rows.filter((row) => row.value !== undefined && row.currency === settings.baseCurrency);
+  // Totals are in the base currency; a position without a price or a rate is left out and counted below.
+  const counted = rows.filter((row) => row.valueBase !== undefined && row.costBase !== undefined);
   const skipped = rows.length - counted.length;
-  const invested = counted.reduce((sum, row) => sum + (row.value ?? 0), 0);
-  const gain = counted.reduce((sum, row) => sum + (row.gain ?? 0), 0);
-  const cost = counted.reduce((sum, row) => sum + row.cost, 0);
+  const invested = counted.reduce((sum, row) => sum + (row.valueBase ?? 0), 0);
+  const gain = counted.reduce((sum, row) => sum + (row.gainBase ?? 0), 0);
+  const cost = counted.reduce((sum, row) => sum + (row.costBase ?? 0), 0);
   const cash = [...cashBalances(transactions)].reduce((sum, [accountId, balance]) => {
-    return accounts.find((account) => account.id === accountId)?.currency === settings.baseCurrency ? sum + balance : sum;
+    const currency = accounts.find((account) => account.id === accountId)?.currency ?? baseCurrency;
+    return sum + (toBase(balance, currency) ?? 0);
   }, 0);
-  for (const row of counted) row.weight = invested > 0 ? (row.value ?? 0) / invested : 0;
+  for (const row of counted) row.weight = invested > 0 ? (row.valueBase ?? 0) / invested : 0;
 
   const tone = gain >= 0 ? "gain" : "loss";
   return (
@@ -67,12 +75,12 @@ export function Portfolio() {
       </Heading>
       {error && <Chip tone="loss">Prices not updated: {error}</Chip>}
       <StatTiles>
-        <StatTile label={`Invested (${settings.baseCurrency})`} value={money(invested)} />
+        <StatTile label={`Invested (${baseCurrency})`} value={money(invested)} />
         <StatTile label="Unrealized gain" value={money(gain)} tone={tone} change={cost > 0 ? percent(gain / cost) : undefined} />
         <StatTile label="Cash" value={money(cash)} />
         <StatTile label="Total" value={money(invested + cash)} />
       </StatTiles>
-      {skipped > 0 && <Chip tone="neutral">{skipped} position(s) without a price or in another currency are not in the totals.</Chip>}
+      {skipped > 0 && <Chip tone="neutral">{skipped} position(s) are not in the totals (no price or exchange rate yet).</Chip>}
       <Table
         rows={rows}
         rowKey={(row) => row.key}

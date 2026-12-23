@@ -1,5 +1,7 @@
 import { NavItem } from "koi-ui";
 import { useEffect, useState } from "react";
+import { FxRates } from "./fx/FxRates";
+import { Settings } from "./pages/Settings";
 import { HistoryUpdates } from "./prices/HistoryUpdates";
 import { PriceUpdates } from "./prices/PriceUpdates";
 import { KoiShell } from "./data";
@@ -13,6 +15,7 @@ const pages = {
   transactions: { label: "Transactions", Page: Transactions },
   instruments: { label: "Instruments", Page: Instruments },
   accounts: { label: "Accounts", Page: Accounts },
+  settings: { label: "Settings", Page: Settings },
 };
 type PageId = keyof typeof pages;
 
@@ -33,10 +36,12 @@ export function App() {
         <NavItem key={id} href={`#${id}`} active={id === page}>{pages[id].label}</NavItem>
       ))}
     >
-      <PriceUpdates>
-        <HistoryUpdates />
-        <Page />
-      </PriceUpdates>
+      <FxRates>
+        <PriceUpdates>
+          <HistoryUpdates />
+          <Page />
+        </PriceUpdates>
+      </FxRates>
     </KoiShell>
   );
 }
