@@ -1,4 +1,4 @@
-import { documents, records, single } from "koi-core";
+import { documents, records, series, single } from "koi-core";
 import { createKoiApp } from "koi-core/app";
 import { z } from "zod";
 import { tools } from "./tools";
@@ -15,6 +15,7 @@ export const instrumentSchema = z.object({
   name: z.string().default(""),
   sector: z.string().default(""), // free text
   risk: z.enum(["low", "medium", "high"]).default("medium"),
+  isin: z.string().optional(), // needed by the source's Polish history endpoint
   symbol: z.string().optional(), // the price source's own symbol, found by the price fetcher
   currency: z.string().optional(), // found by the price fetcher
 });
@@ -53,6 +54,15 @@ export const settingsSchema = z.object({
   language: z.string().default("en"),
 });
 
+// Finished trading days of one instrument (one series per instrument id), as open, high, low and close.
+export const dayPriceSchema = z.object({
+  date: z.string(), // YYYY-MM-DD, the series key
+  open: z.number(),
+  high: z.number(),
+  low: z.number(),
+  close: z.number(),
+});
+
 export const collections = {
   accounts: records(accountSchema),
   instruments: records(instrumentSchema),
@@ -60,6 +70,7 @@ export const collections = {
   transactions: records(transactionSchema),
   prices: records(priceSchema),
   settings: single(settingsSchema),
+  history: series(dayPriceSchema, { key: "date" }),
 };
 
 export const app = createKoiApp({
@@ -72,7 +83,7 @@ export const app = createKoiApp({
   about:
     "A local portfolio tracker. Accounts hold transactions (buy, sell, dividend, deposit, withdrawal, fee, opening balance) that point to instruments by id. " +
     "Cash and positions are calculated from transactions, never stored. Prices are the latest fetched price per instrument. Notes are one Markdown document per instrument (id = instrument id).",
-  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", prices: false, settings: false },
+  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", prices: false, settings: false, history: false },
 });
 
-export const { start, KoiShell, useCollection, useSingle, useDocuments, RecordModal, fetch } = app;
+export const { start, KoiShell, useCollection, useSingle, useDocuments, useSeries, RecordModal, fetch } = app;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashBalances, computePositions, type Tx } from "./positions";
+import { cashBalances, computePositions, valueHistory, type Tx } from "./positions";
 
 const tx = (partial: Partial<Tx> & Pick<Tx, "type" | "date">): Tx => ({ id: Math.random().toString(), accountId: "a", instrumentId: "i", ...partial });
 const history: Tx[] = [
@@ -27,5 +27,16 @@ describe("positions", () => {
   it("cash comes from transactions", () => {
     const cash = cashBalances([tx({ type: "deposit", date: "2026-01-01", amount: 1000 }), ...history]);
     expect(cash.get("a")).toBeCloseTo(1000 - 100 - 200 + 300);
+  });
+});
+
+describe("value history", () => {
+  it("multiplies the held quantity by each close", () => {
+    const values = valueHistory(history, [
+      { date: "2025-12-31", close: 9 },
+      { date: "2026-01-15", close: 12 },
+      { date: "2026-03-02", close: 30 },
+    ]);
+    expect(values).toEqual([{ date: "2026-01-15", value: 120 }, { date: "2026-03-02", value: 300 }]);
   });
 });

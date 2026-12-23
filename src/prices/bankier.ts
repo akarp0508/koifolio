@@ -1,5 +1,5 @@
 import { fetch } from "../data";
-import type { PriceProvider } from "./provider";
+import type { DayPrice, HistoryProvider, PriceProvider } from "./provider";
 
 // Bankier's public quote endpoints are undocumented, so every answer is read defensively.
 const BASE = "https://api.bankier.pl/quotes/public";
@@ -23,7 +23,7 @@ const headers = async (symbols: string[]): Promise<any[]> => {
   return result;
 };
 
-export const bankier: PriceProvider = {
+export const bankier: PriceProvider & HistoryProvider = {
   async resolve(ticker) {
     const search = await getJson("/instrument-search/", { bankier: "true", query: ticker });
     const candidates = new Set<string>();
@@ -38,7 +38,7 @@ export const bankier: PriceProvider = {
     if (!match?.symbol) return null;
     const chart = await getJson("/investor-chart/", { symbols: match.symbol });
     const currency = chart?.data?.[0]?.currency;
-    return currency ? { symbol: match.symbol, currency } : null;
+    return currency ? { symbol: match.symbol, isin: match.isin || undefined, currency } : null;
   },
 
   async quotes(symbols) {
@@ -47,5 +47,21 @@ export const bankier: PriceProvider = {
       if (header.symbol && typeof header.price === "number") prices.set(header.symbol, header.price);
     }
     return prices;
+  },
+
+  // History is split-adjusted. Polish instruments have an ISIN and their own endpoint; foreign ones don't.
+  async daily(symbol, isin, from, to) {
+    const startOfDay = (date: string) => String(Date.parse(`${date}T00:00:00Z`));
+    const path = isin ? `/company-profile-chart/${isin}/` : "/foreign-company-section-chart/";
+    const chart = await getJson(path, { symbols: symbol, date_from: startOfDay(from), date_to: startOfDay(to) });
+    const entry = chart?.data?.[0];
+    const rows = [chart?.main, entry?.main, entry?.data].find(Array.isArray) ?? [];
+    const days: DayPrice[] = [];
+    for (const [time, open, high, low, close] of rows) {
+      if (typeof close !== "number") continue;
+      const date = new Date(time).toISOString().slice(0, 10);
+      if (date >= from && date < to) days.push({ date, open, high, low, close });
+    }
+    return days;
   },
 };

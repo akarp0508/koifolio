@@ -110,3 +110,21 @@ export function cashBalances(transactions: Tx[]): Map<string, number> {
   }
   return cash;
 }
+
+export type Close = { date: string; close: number };
+
+/** What a holding was worth each day: the quantity held at the end of that day times the close. Days before the first purchase are left out. */
+export function valueHistory(transactions: Tx[], closes: Close[]): { date: string; value: number }[] {
+  const trades = transactions.filter((tx) => tx.type === "buy" || tx.type === "sell").sort((a, b) => a.date.localeCompare(b.date));
+  const result: { date: string; value: number }[] = [];
+  let next = 0;
+  let quantity = 0;
+  for (const { date, close } of [...closes].sort((a, b) => a.date.localeCompare(b.date))) {
+    while (next < trades.length && trades[next].date <= date) {
+      quantity += (trades[next].type === "buy" ? 1 : -1) * (trades[next].quantity ?? 0);
+      next++;
+    }
+    if (quantity > 1e-9) result.push({ date, value: quantity * close });
+  }
+  return result;
+}

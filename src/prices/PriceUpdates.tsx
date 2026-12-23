@@ -33,7 +33,7 @@ export function PriceUpdates({ children, provider = bankier }: { children: React
         }
         const found = await provider.resolve(instrument.ticker);
         if (!found) continue;
-        await instruments.update(instrument.id, { symbol: found.symbol, currency: found.currency });
+        await instruments.update(instrument.id, { symbol: found.symbol, isin: found.isin, currency: found.currency });
         symbolOf.set(instrument.id, found.symbol);
       }
       const quotes = await provider.quotes([...new Set(symbolOf.values())]);
