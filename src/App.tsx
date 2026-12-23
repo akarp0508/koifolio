@@ -2,11 +2,15 @@ import { NavItem } from "koi-ui";
 import { useEffect, useState } from "react";
 import { KoiShell } from "./data";
 import { Accounts } from "./pages/Accounts";
+import { Instruments } from "./pages/Instruments";
 
-const pages = { accounts: { label: "Accounts", Page: Accounts } };
+const pages = {
+  instruments: { label: "Instruments", Page: Instruments },
+  accounts: { label: "Accounts", Page: Accounts },
+};
 type PageId = keyof typeof pages;
 
-const pageFromHash = (): PageId => (location.hash.slice(1) in pages ? (location.hash.slice(1) as PageId) : "accounts");
+const pageFromHash = (): PageId => (location.hash.slice(1) in pages ? (location.hash.slice(1) as PageId) : "instruments");
 
 export function App() {
   const [page, setPage] = useState(pageFromHash);
