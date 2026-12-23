@@ -1,6 +1,8 @@
 import { Button, Chip, Heading, Stack, StatTile, StatTiles, Table } from "koi-ui";
+import { useState } from "react";
 import { cashBalances, computePositions } from "../calc/positions";
 import { useCollection, useSingle } from "../data";
+import { PositionChart } from "./PositionChart";
 import { STALE_AFTER_MS, usePriceUpdates } from "../prices/PriceUpdates";
 
 const money = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -18,6 +20,7 @@ export function Portfolio() {
   const { records: prices } = useCollection("prices");
   const { value: settings } = useSingle("settings");
   const { refresh, refreshing, error } = usePriceUpdates();
+  const [charted, setCharted] = useState<{ instrumentId: string; ticker: string } | null>(null);
 
   const tickers = new Map(instruments.map((instrument) => [instrument.id, instrument.ticker]));
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
@@ -29,6 +32,8 @@ export function Portfolio() {
     const value = price ? position.quantity * price.price : undefined;
     return {
       key: `${position.accountId}|${position.instrumentId}`,
+      instrumentId: position.instrumentId,
+      accountId: position.accountId,
       ticker: tickers.get(position.instrumentId) ?? "?",
       account: accountNames.get(position.accountId) ?? "?",
       currency: price?.currency,
@@ -71,6 +76,7 @@ export function Portfolio() {
       <Table
         rows={rows}
         rowKey={(row) => row.key}
+        onRowClick={(row) => setCharted({ instrumentId: row.instrumentId, ticker: row.ticker })}
         columns={[
           { key: "ticker", label: "Ticker", render: (row) => (row.oversold ? `${row.ticker} (oversold)` : row.ticker) },
           { key: "account", label: "Account" },
@@ -88,6 +94,9 @@ export function Portfolio() {
           { key: "weight", label: "Weight", numeric: true, render: (row) => (row.weight ? percent(row.weight) : "") },
         ]}
       />
+      {charted && (
+        <PositionChart title={charted.ticker} instrumentId={charted.instrumentId} transactions={transactions} onClose={() => setCharted(null)} />
+      )}
     </Stack>
   );
 }
