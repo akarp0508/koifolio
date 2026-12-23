@@ -14,6 +14,8 @@ Only what the user has agreed. Built up step by step.
 - **Price storage:** one price record per ticker in koi-core's shared vault area, so any device that fetches updates it and the others see it after sync (newest fetch wins). Each record keeps price, currency, fetch time and source.
 - **Fetch failure:** keep the last price, show how old it is (with a stale marker past a threshold), never block the app.
 - **History is stored as daily open, high, low and close** (not just the close), so candle charts can be added later without changing the data (candle charts themselves are not in scope for now). Only finished days are stored.
+- **Stale marker after 1 hour** without a successful fetch.
+- **This prices batch fetches only the latest price.** NBP exchange rates and daily history come in the next batch.
 
 ## Proposed (not agreed)
 
@@ -23,7 +25,7 @@ Only what the user has agreed. Built up step by step.
 
 Nothing below is decided. Plan these with the user, one topic at a time:
 
-- **Automatic prices (mostly agreed):** the stale threshold, network permissions on desktop and Android, and whether NBP rates and daily history join this batch or the next. The old server fetched prices every 15 minutes; a local app only runs while it is open. Same question for NBP exchange rates and daily history.
+- **Automatic prices:** network permissions on desktop and Android (checked when building).
 - **Server-shaped features:** multi-user login, the review step for agent changes (the MCP server itself is replaced by koi-core's AI layer), the Docker stack, Git backup. Drop, replace or keep in another form (e.g. the plain-text export may become the main storage).
 - **Data model in the vault:** which collections, and how the old model (accounts, transactions, instruments, notes, snapshots) maps onto koi-core's per-device records.
 - **Importing the data** from the old app.
