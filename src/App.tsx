@@ -1,38 +1,29 @@
-import { Button, Checkbox, Input, NavItem } from "koi-ui";
-import { useState } from "react";
-import { KoiShell, useCollection } from "./data";
+import { NavItem } from "koi-ui";
+import { useEffect, useState } from "react";
+import { KoiShell } from "./data";
+import { Accounts } from "./pages/Accounts";
 
-/** An example screen in the app's shell: a list of notes. Replace it with the app's own screens. */
+const pages = { accounts: { label: "Accounts", Page: Accounts } };
+type PageId = keyof typeof pages;
+
+const pageFromHash = (): PageId => (location.hash.slice(1) in pages ? (location.hash.slice(1) as PageId) : "accounts");
+
 export function App() {
-  const { records: notes, create, update, remove } = useCollection("notes");
-  const [text, setText] = useState("");
-
-  const add = async () => {
-    if (text.trim() === "") return;
-    await create({ text: text.trim(), done: false });
-    setText("");
-  };
+  const [page, setPage] = useState(pageFromHash);
+  useEffect(() => {
+    const update = () => setPage(pageFromHash());
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  const { Page } = pages[page];
 
   return (
-    <KoiShell nav={<NavItem href="#" active>Notes</NavItem>}>
-      <form
-        style={{ display: "flex", gap: "var(--space-2)", marginBottom: "var(--space-4)" }}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void add();
-        }}
-      >
-        <Input value={text} onChange={(event) => setText(event.target.value)} placeholder="New note" aria-label="New note" />
-        <Button type="submit" variant="primary">Add</Button>
-      </form>
-      <ul style={{ listStyle: "none", padding: 0 }}>
-        {notes.map((note) => (
-          <li key={note.id} style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-            <Checkbox checked={note.done} onChange={(event) => void update(note.id, { done: event.target.checked })} label={note.text} />
-            <Button variant="link" size="small" onClick={() => void remove(note.id)}>Delete</Button>
-          </li>
-        ))}
-      </ul>
+    <KoiShell
+      nav={(Object.keys(pages) as PageId[]).map((id) => (
+        <NavItem key={id} href={`#${id}`} active={id === page}>{pages[id].label}</NavItem>
+      ))}
+    >
+      <Page />
     </KoiShell>
   );
 }
