@@ -1,6 +1,7 @@
 import { documents, records, single } from "koi-core";
 import { createKoiApp } from "koi-core/app";
 import { z } from "zod";
+import { tools } from "./tools";
 
 export const accountSchema = z.object({
   name: z.string().min(1),
@@ -67,6 +68,10 @@ export const app = createKoiApp({
   id: "dev.koi.koifolio", // the app id on the system and in app stores
   window: { width: 1100, height: 720 },
   collections,
+  about:
+    "A local portfolio tracker. Accounts hold transactions (buy, sell, dividend, deposit, withdrawal, fee, opening balance) that point to instruments by id. " +
+    "Cash and positions are calculated from transactions, never stored. Prices are the latest fetched price per instrument. Notes are one Markdown document per instrument (id = instrument id).",
+  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", prices: false, settings: false },
 });
 
 export const { start, KoiShell, useCollection, useSingle, useDocuments, RecordModal } = app;
