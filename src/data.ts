@@ -63,6 +63,9 @@ export const dayPriceSchema = z.object({
   close: z.number(),
 });
 
+// NBP's average rate: how many PLN one unit of the currency was worth that day. One series per currency code.
+export const fxRateSchema = z.object({ date: z.string(), pln: z.number() });
+
 export const collections = {
   accounts: records(accountSchema),
   instruments: records(instrumentSchema),
@@ -71,6 +74,7 @@ export const collections = {
   prices: records(priceSchema),
   settings: single(settingsSchema),
   history: series(dayPriceSchema, { key: "date" }),
+  fx: series(fxRateSchema, { key: "date" }),
 };
 
 export const app = createKoiApp({
@@ -83,7 +87,7 @@ export const app = createKoiApp({
   about:
     "A local portfolio tracker. Accounts hold transactions (buy, sell, dividend, deposit, withdrawal, fee, opening balance) that point to instruments by id. " +
     "Cash and positions are calculated from transactions, never stored. Prices are the latest fetched price per instrument. Notes are one Markdown document per instrument (id = instrument id).",
-  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", prices: false, settings: false, history: false },
+  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", prices: false, settings: false, history: false, fx: false },
 });
 
 export const { start, KoiShell, useCollection, useSingle, useDocuments, useSeries, RecordModal, fetch } = app;
