@@ -35,6 +35,27 @@ Only what the user has agreed. Built up step by step.
 - **Desktop only for v1;** Android is checked after v1.
 - **No import from the old app:** koifolio starts fresh.
 
+## Agreed: the rest of the old features
+
+v1 is built. The remaining features of the old app come in this order, one GitHub issue and PR each:
+
+1. Daily history and a position history chart (a koi-core series)
+2. FX: NBP rates, totals in the base currency
+3. Portfolio dashboard: value over time, 1D to 1Y changes, sector and risk breakdowns, attention list, filters (account, tags)
+4. Splits
+5. Purchase-date FX (cost and currency gain)
+6. Plans per account (target, stop, risk)
+7. Rules (maximum per company, minimum in low risk)
+8. Tax estimate and dividend income
+9. Polish bonds (TOS, ROS, EDO, ROD)
+10. Company page (account tabs, chart, notes, plans, trades)
+11. Polish interface
+12. Manual prices and more bonds (COI, ROR, DOR, OTS)
+
+Later, not scheduled: risk and scenarios view, rule explanations, broker import, earnings calendar.
+
+**Dropped** because they don't fit a local koi-core app: login, users and passkeys; the MCP server and tokens (koi-core's AI layer replaces them); the review page (koi-core asks approval per change and has Undo); export, restore and Git backup (the data is already plain files in the vault); Docker, Postgres and deployment.
+
 ## Proposed (not agreed)
 
 - Keep the calculations as plain functions with no screen code, so the UI and the AI tools call the same code.
