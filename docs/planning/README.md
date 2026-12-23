@@ -27,9 +27,11 @@ Only what the user has agreed. Built up step by step.
 - **An instrument record holds:** ticker, name, sector (free text, suggested from the ones you already use), risk (low, medium, high) and the currency found by the price fetcher.
 - **Instrument notes are a koi-core Markdown document per instrument** (a `.md` file with front matter).
 - **An account record holds:** name, currency (one per account), cost method (average or FIFO) and an optional tax rate (unused until the tax batch).
-- **Instrument notes wait for koi-core documents;** everything else in v1 goes first.
-- **v1 collections:** `accounts`, `instruments`, `transactions`, `prices` (records) and `settings` (a single: base currency, language). Notes join when koi-core has documents.
-- **Build order for v1:** accounts, transactions, instruments, positions, prices, portfolio page. One piece at a time, each tested by the user before the next.
+- **Instrument notes are in v1** (koi-core documents now exist), built with the instruments piece.
+- **v1 collections:** `accounts`, `instruments`, `transactions`, `prices` (records) and `settings` (a single: base currency, language). Notes are a `notes` documents collection.
+- **Daily history uses a koi-core series** (`history`, key = date, open/high/low/close, one per instrument) in the later history batch; the latest price stays a record in `prices`.
+- **AI tools are the last piece of v1:** generated read tools plus own tools for portfolio calculations, through koi-core's `tools`.
+- **Build order for v1:** accounts, transactions, instruments (with notes), positions, prices, portfolio page, AI tools. Each piece is a GitHub issue, built on its own branch with a PR that closes it. One piece at a time, each tested by the user before the next.
 - **Desktop only for v1;** Android is checked after v1.
 - **No import from the old app:** koifolio starts fresh.
 
@@ -41,7 +43,6 @@ Only what the user has agreed. Built up step by step.
 
 Nothing below is decided. Plan these with the user, one topic at a time:
 
-- **koi-core documents are planned but not built yet** (checked in its source), and instrument notes wait for them: koi-core issue #32.
 - **Automatic prices:** network permissions on desktop and Android (checked when building).
 - **Server-shaped features:** multi-user login, the review step for agent changes (the MCP server itself is replaced by koi-core's AI layer), the Docker stack, Git backup. Drop, replace or keep in another form (e.g. the plain-text export may become the main storage).
 - **Data model details:** exact fields and schemas per collection, to be settled when each piece is built.
