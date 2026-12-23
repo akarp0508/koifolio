@@ -1,0 +1,4 @@
+{
+  "extends": "koi-core/tsconfig.app.json",
+  "include": ["src"]
+}

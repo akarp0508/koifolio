@@ -1,0 +1,8 @@
+node_modules
+dist
+# Made by koi-core on every run (Tauri project, page, entry, icons)
+.koi
+*.local
+*.log
+.idea
+.DS_Store

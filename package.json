@@ -1,0 +1,33 @@
+{
+  "name": "koifolio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "koi-core dev",
+    "build": "koi-core build",
+    "android:init": "koi-core android init",
+    "android:dev": "koi-core android dev",
+    "android:build": "koi-core android build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-dialog": "^2",
+    "@tauri-apps/plugin-fs": "^2",
+    "@tauri-apps/plugin-os": "^2",
+    "koi-core": "git+ssh://git@github.com/akarp0508/koi-core.git",
+    "koi-ui": "git+ssh://git@github.com/akarp0508/koi-ui.git",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tauri-plugin-android-fs-api": "31.0.1",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "typescript": "~7.0.2",
+    "vite": "^8.3.5"
+  }
+}
