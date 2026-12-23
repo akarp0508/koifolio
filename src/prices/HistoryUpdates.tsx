@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { Close } from "../calc/positions";
 import { useCollection, useSeries } from "../data";
 import { bankier } from "./bankier";
 import type { HistoryProvider } from "./provider";
@@ -10,18 +11,37 @@ const DEFAULT_DAYS = 30; // for an instrument with no trades yet
 const today = () => new Date().toISOString().slice(0, 10);
 const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
 
-/** Keeps the daily history of every instrument that has a price symbol. Renders nothing. */
-export function HistoryUpdates({ provider = bankier }: { provider?: HistoryProvider }) {
+const HistoryContext = createContext<Map<string, Close[]>>(new Map());
+/** The stored daily closes by instrument id. */
+export const useCloses = () => useContext(HistoryContext);
+
+/** Keeps the daily history of every instrument that has a price symbol, and shares the closes with the screens. */
+export function HistoryUpdates({ children, provider = bankier }: { children: ReactNode; provider?: HistoryProvider }) {
   const { records: instruments } = useCollection("instruments");
-  return <>{instruments.filter((instrument) => instrument.symbol).map((instrument) => (
-    <InstrumentHistory key={instrument.id} instrumentId={instrument.id} symbol={instrument.symbol!} isin={instrument.isin} provider={provider} />
-  ))}</>;
+  const [closes, setCloses] = useState<Map<string, Close[]>>(new Map());
+  const value = useMemo(() => closes, [closes]);
+  return (
+    <HistoryContext.Provider value={value}>
+      {instruments.filter((instrument) => instrument.symbol).map((instrument) => (
+        <InstrumentHistory
+          key={instrument.id}
+          instrumentId={instrument.id}
+          symbol={instrument.symbol!}
+          isin={instrument.isin}
+          provider={provider}
+          publish={(list) => setCloses((current) => (current.get(instrument.id) === list ? current : new Map(current).set(instrument.id, list)))}
+        />
+      ))}
+      {children}
+    </HistoryContext.Provider>
+  );
 }
 
-function InstrumentHistory({ instrumentId, symbol, isin, provider }: { instrumentId: string; symbol: string; isin?: string; provider: HistoryProvider }) {
+function InstrumentHistory({ instrumentId, symbol, isin, provider, publish }: { instrumentId: string; symbol: string; isin?: string; provider: HistoryProvider; publish: (closes: Close[]) => void }) {
   const { records: transactions } = useCollection("transactions");
-  const { points: latest, add, loading } = useSeries("history", instrumentId, { last: 1 });
-  const lastStored = latest[0]?.date;
+  const { points, add, loading } = useSeries("history", instrumentId);
+  const lastStored = points[points.length - 1]?.date;
+  useEffect(() => { if (!loading) publish(points); }, [points, loading]); // eslint-disable-line react-hooks/exhaustive-deps
   const firstTrade = transactions.filter((transaction) => transaction.instrumentId === instrumentId).map((transaction) => transaction.date).sort()[0];
 
   useEffect(() => {

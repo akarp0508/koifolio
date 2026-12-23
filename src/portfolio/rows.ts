@@ -1,0 +1,108 @@
+import { cashBalances, computePositions, type Account, type Tx } from "../calc/positions";
+
+type Named = { id: string };
+type Price = { instrumentId: string; price: number; currency: string; fetchedAt: string };
+type Instrument = Named & { ticker: string; sector: string; risk: "low" | "medium" | "high" };
+type AccountRecord = Named & Account & { name: string; currency: string };
+
+export type Row = {
+  key: string;
+  instrumentId: string;
+  ticker: string;
+  account: string;
+  sector: string;
+  risk: Instrument["risk"];
+  quantity: number;
+  avgCost: number;
+  price?: Price;
+  value?: number; // in the price's currency
+  gain?: number; // in the price's currency
+  valueBase?: number;
+  costBase?: number;
+  gainBase?: number;
+  weight: number; // share of the invested total, 0 when not counted
+  oversold: boolean;
+};
+
+export type Portfolio = {
+  rows: Row[];
+  counted: Row[];
+  invested: number;
+  cost: number;
+  gain: number;
+  cash: number;
+  attention: string[];
+};
+
+export const STALE_AFTER_MS = 60 * 60 * 1000;
+
+type Input = {
+  transactions: Tx[];
+  accounts: AccountRecord[];
+  instruments: Instrument[];
+  prices: Price[];
+  /** Converts an amount to the base currency; undefined when no rate is known. */
+  toBase: (amount: number, from: string, date?: string) => number | undefined;
+  baseCurrency: string;
+  now?: number;
+};
+
+/** The open positions with values in the base currency, the totals, and what needs attention. */
+export function buildPortfolio({ transactions, accounts, instruments, prices, toBase, baseCurrency, now = Date.now() }: Input): Portfolio {
+  const instrumentOf = new Map(instruments.map((instrument) => [instrument.id, instrument]));
+  const accountOf = new Map(accounts.map((account) => [account.id, account]));
+  const priceOf = new Map(prices.map((price) => [price.instrumentId, price]));
+  const attention: string[] = [];
+
+  const rows: Row[] = computePositions(transactions, accounts)
+    .filter((position) => position.quantity > 1e-9)
+    .map((position) => {
+      const instrument = instrumentOf.get(position.instrumentId);
+      const account = accountOf.get(position.accountId);
+      const price = priceOf.get(position.instrumentId);
+      const value = price ? position.quantity * price.price : undefined;
+      const valueBase = price && value !== undefined ? toBase(value, price.currency) : undefined;
+      const costBase = toBase(position.cost, account?.currency ?? baseCurrency);
+      const ticker = instrument?.ticker ?? "?";
+      if (position.oversold) attention.push(`${ticker}: sold more than was held`);
+      if (!price) attention.push(`${ticker}: no price yet`);
+      else if (now - Date.parse(price.fetchedAt) > STALE_AFTER_MS) attention.push(`${ticker}: price is stale`);
+      else if (valueBase === undefined || costBase === undefined) attention.push(`${ticker}: no exchange rate yet`);
+      return {
+        key: `${position.accountId}|${position.instrumentId}`,
+        instrumentId: position.instrumentId,
+        ticker,
+        account: account?.name ?? "?",
+        sector: instrument?.sector || "(no sector)",
+        risk: instrument?.risk ?? "medium",
+        quantity: position.quantity,
+        avgCost: position.avgCost,
+        price,
+        value,
+        gain: value === undefined ? undefined : value - position.cost,
+        valueBase,
+        costBase,
+        gainBase: valueBase !== undefined && costBase !== undefined ? valueBase - costBase : undefined,
+        weight: 0,
+        oversold: position.oversold,
+      };
+    });
+
+  const counted = rows.filter((row) => row.valueBase !== undefined && row.costBase !== undefined);
+  const invested = counted.reduce((sum, row) => sum + (row.valueBase ?? 0), 0);
+  const cost = counted.reduce((sum, row) => sum + (row.costBase ?? 0), 0);
+  const gain = counted.reduce((sum, row) => sum + (row.gainBase ?? 0), 0);
+  for (const row of counted) row.weight = invested > 0 ? (row.valueBase ?? 0) / invested : 0;
+
+  const cash = [...cashBalances(transactions)].reduce((sum, [accountId, balance]) => sum + (toBase(balance, accountOf.get(accountId)?.currency ?? baseCurrency) ?? 0), 0);
+  return { rows, counted, invested, cost, gain, cash, attention };
+}
+
+/** Total value per group (sector or risk) with its share, biggest first. */
+export function breakdown(counted: Row[], invested: number, groupOf: (row: Row) => string) {
+  const totals = new Map<string, number>();
+  for (const row of counted) totals.set(groupOf(row), (totals.get(groupOf(row)) ?? 0) + (row.valueBase ?? 0));
+  return [...totals]
+    .map(([name, value]) => ({ name, value, share: invested > 0 ? value / invested : 0 }))
+    .sort((a, b) => b.value - a.value);
+}

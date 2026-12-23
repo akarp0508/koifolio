@@ -1,0 +1,76 @@
+import { convert, type Rates } from "./fx";
+import type { Close, Tx } from "./positions";
+
+export type ValuePoint = { date: string; holdings: number; cash: number; total: number };
+
+type Input = {
+  transactions: Tx[];
+  closes: Map<string, Close[]>; // by instrument id, sorted by date
+  currencyOf: Map<string, string>; // the currency of each instrument's prices
+  accountCurrency: Map<string, string>;
+  rates: Rates;
+  base: string;
+};
+
+const cashChange = (tx: Tx) => {
+  const gross = (tx.quantity ?? 0) * (tx.unitPrice ?? 0);
+  const amount = tx.amount ?? 0;
+  return { buy: -(gross + (tx.fee ?? 0)), sell: gross - (tx.fee ?? 0), dividend: amount - (tx.taxWithheld ?? 0), deposit: amount, opening: amount, withdrawal: -amount, fee: -amount }[tx.type];
+};
+
+/**
+ * The portfolio's value on each trading day, in the base currency: holdings at the latest close up to that day plus cash,
+ * each converted at that day's rate. Starts at the first transaction. A day where a close or rate is missing counts that holding as 0.
+ */
+export function valueOverTime({ transactions, closes, currencyOf, accountCurrency, rates, base }: Input): ValuePoint[] {
+  const sorted = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
+  if (sorted.length === 0) return [];
+  const dates = [...new Set([...closes.values()].flatMap((list) => list.map((close) => close.date)))].filter((date) => date >= sorted[0].date).sort();
+
+  const quantities = new Map<string, number>(); // instrument id -> quantity (all accounts shown)
+  const cash = new Map<string, number>(); // account id -> cash
+  const lastClose = new Map<string, number>(); // instrument id -> index into its closes
+  let next = 0;
+  const result: ValuePoint[] = [];
+
+  for (const date of dates) {
+    for (; next < sorted.length && sorted[next].date <= date; next++) {
+      const tx = sorted[next];
+      cash.set(tx.accountId, (cash.get(tx.accountId) ?? 0) + cashChange(tx));
+      if (tx.instrumentId && (tx.type === "buy" || tx.type === "sell")) {
+        quantities.set(tx.instrumentId, (quantities.get(tx.instrumentId) ?? 0) + (tx.type === "buy" ? 1 : -1) * (tx.quantity ?? 0));
+      }
+    }
+    let holdings = 0;
+    for (const [instrumentId, quantity] of quantities) {
+      const list = closes.get(instrumentId) ?? [];
+      let index = lastClose.get(instrumentId) ?? -1;
+      while (index + 1 < list.length && list[index + 1].date <= date) index++;
+      lastClose.set(instrumentId, index);
+      if (index < 0 || quantity <= 1e-9) continue;
+      holdings += convert(rates, quantity * list[index].close, currencyOf.get(instrumentId) ?? base, base, date) ?? 0;
+    }
+    let cashBase = 0;
+    for (const [accountId, balance] of cash) cashBase += convert(rates, balance, accountCurrency.get(accountId) ?? base, base, date) ?? 0;
+    result.push({ date, holdings, cash: cashBase, total: holdings + cashBase });
+  }
+  return result;
+}
+
+export const PERIODS = [
+  { label: "1D", days: 1 },
+  { label: "1W", days: 7 },
+  { label: "1M", days: 30 },
+  { label: "3M", days: 91 },
+  { label: "1Y", days: 365 },
+] as const;
+
+/** The change from the last point on or before `days` days earlier to the latest point, or undefined when the history is shorter. */
+export function changeOver(points: ValuePoint[], days: number): { amount: number; ratio: number } | undefined {
+  const latest = points[points.length - 1];
+  if (!latest) return undefined;
+  const cutoff = new Date(Date.parse(latest.date) - days * 86400000).toISOString().slice(0, 10);
+  const earlier = [...points].reverse().find((point) => point.date <= cutoff);
+  if (!earlier || earlier.total === 0) return undefined;
+  return { amount: latest.total - earlier.total, ratio: (latest.total - earlier.total) / earlier.total };
+}

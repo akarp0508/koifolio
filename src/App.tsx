@@ -38,8 +38,9 @@ export function App() {
     >
       <FxRates>
         <PriceUpdates>
-          <HistoryUpdates />
-          <Page />
+          <HistoryUpdates>
+            <Page />
+          </HistoryUpdates>
         </PriceUpdates>
       </FxRates>
     </KoiShell>
