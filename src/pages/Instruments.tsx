@@ -13,7 +13,7 @@ export function Instruments() {
   return (
     <>
       <Heading level={1} actions={<Button variant="primary" onClick={() => setEditing("new")}>{t("Add instrument")}</Button>}>
-        Instruments
+        {t("Instruments")}
       </Heading>
       <Table
         rows={instruments}

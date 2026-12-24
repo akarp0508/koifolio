@@ -1,0 +1,184 @@
+// @vitest-environment jsdom
+// Renders every screen with a made-up portfolio and fake answers from the price and rate servers,
+// to check the screens show the numbers the calculations give. No real data, no network.
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { testApp, type TestApp } from "koi-core/testing";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { collections } from "./data";
+
+const USD_PLN = 4; // the fake NBP rate, the same every weekday
+
+const HEADERS: Record<string, { symbol: string; ticker: string; price: number; isin: string; currency: string; close: number }> = {
+  KOIA: { symbol: "KOIA", ticker: "KOIA", price: 120, isin: "PLKOIA000001", currency: "PLN", close: 110 },
+  KOIB: { symbol: "KOIB", ticker: "KOIB", price: 50, isin: "", currency: "USD", close: 45 },
+};
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+const weekdays = (from: string, to: string) => {
+  const days: string[] = [];
+  for (let time = Date.parse(from); time <= Date.parse(to); time += 86400000) {
+    const day = new Date(time).getUTCDay();
+    if (day !== 0 && day !== 6) days.push(new Date(time).toISOString().slice(0, 10));
+  }
+  return days;
+};
+
+/** Stands in for NBP and bankier, answering only what the app asks. */
+async function fakeFetch(input: string | URL | Request): Promise<Response> {
+  const url = new URL(String(input));
+  if (url.hostname === "api.nbp.pl") {
+    const [code, from, to] = url.pathname.split("/").slice(5); // /api/exchangerates/rates/a/<code>/<from>/<to>/
+    const days = weekdays(from, to);
+    return days.length ? json({ code, rates: days.map((effectiveDate) => ({ effectiveDate, mid: USD_PLN })) }) : json({}, 404);
+  }
+  const query = url.searchParams;
+  if (url.pathname.endsWith("/instrument-search/")) {
+    const header = HEADERS[query.get("query") ?? ""];
+    return json({ companies: header ? [{ symbol: header.symbol }] : [] });
+  }
+  if (url.pathname.endsWith("/instrument-header/")) return json((query.get("symbol") ?? "").split(",").flatMap((symbol) => HEADERS[symbol] ?? []));
+  if (url.pathname.endsWith("/investor-chart/")) return json({ data: [{ currency: HEADERS[query.get("symbols") ?? ""]?.currency }] });
+  if (url.pathname.includes("-chart/")) {
+    const header = HEADERS[query.get("symbols") ?? ""];
+    const from = new Date(Number(query.get("date_from"))).toISOString().slice(0, 10);
+    const to = new Date(Number(query.get("date_to"))).toISOString().slice(0, 10);
+    return json({ main: weekdays(from, to).map((date) => [Date.parse(`${date}T15:00:00Z`), header.close, header.close, header.close, header.close]) });
+  }
+  return json({}, 404);
+}
+
+vi.mock("./data", async (original) => ({ ...(await original<typeof import("./data")>()), fetch: (input: string) => fakeFetch(input) }));
+
+const { app } = await import("./data");
+const { FxRates } = await import("./fx/FxRates");
+const { PriceUpdates } = await import("./prices/PriceUpdates");
+const { HistoryUpdates } = await import("./prices/HistoryUpdates");
+const { setLanguage } = await import("./i18n");
+const pages = {
+  Portfolio: (await import("./pages/Portfolio")).Portfolio,
+  Transactions: (await import("./pages/Transactions")).Transactions,
+  Instruments: (await import("./pages/Instruments")).Instruments,
+  Accounts: (await import("./pages/Accounts")).Accounts,
+  Tax: (await import("./pages/Tax")).Tax,
+  Bonds: (await import("./pages/Bonds")).Bonds,
+  Rules: (await import("./pages/Rules")).Rules,
+  Settings: (await import("./pages/Settings")).Settings,
+};
+const { Company } = await import("./pages/Company");
+
+let data: TestApp<typeof collections>;
+const ids: Record<string, string> = {};
+
+/** A made-up portfolio: a PLN account with a Polish stock and a bond, a USD account with a foreign stock. */
+async function seed() {
+  data = await testApp(app);
+  const accounts = data.records("accounts");
+  const instruments = data.records("instruments");
+  const transactions = data.records("transactions");
+  ids.main = await accounts.create({ name: "Main", currency: "PLN", costMethod: "average", taxRate: 19 });
+  ids.us = await accounts.create({ name: "US", currency: "USD", costMethod: "fifo", taxRate: 19 });
+  ids.koia = await instruments.create({ ticker: "KOIA", name: "Koi A", sector: "Banks", risk: "low", tags: "dividend" });
+  ids.koib = await instruments.create({ ticker: "KOIB", name: "Koi B", sector: "Tech", risk: "high", tags: "" });
+  for (const tx of [
+    { type: "deposit", date: "2023-01-02", accountId: ids.main, amount: 10000 },
+    { type: "buy", date: "2023-01-10", accountId: ids.main, instrumentId: ids.koia, quantity: 50, unitPrice: 100, fee: 5 },
+    { type: "dividend", date: "2023-06-01", accountId: ids.main, instrumentId: ids.koia, amount: 200, taxWithheld: 38 },
+    { type: "sell", date: "2024-02-01", accountId: ids.main, instrumentId: ids.koia, quantity: 10, unitPrice: 110, fee: 2 },
+    { type: "deposit", date: "2023-03-01", accountId: ids.us, amount: 2000 },
+    { type: "buy", date: "2023-03-02", accountId: ids.us, instrumentId: ids.koib, quantity: 20, unitPrice: 40, fee: 1 },
+  ] as const) await transactions.create(tx);
+  await data.records("bonds").create({ series: "EDO", accountId: ids.main, quantity: 10, purchaseDate: "2024-01-15", rates: "6.8,5", affectsBalance: true });
+  await data.records("rules").create({ kind: "max_per_company", percent: 20, accountId: "" });
+}
+
+function Providers({ children }: { children: ReactNode }) {
+  const Wrapper = data.Wrapper;
+  return <Wrapper><FxRates><PriceUpdates><HistoryUpdates>{children}</HistoryUpdates></PriceUpdates></FxRates></Wrapper>;
+}
+
+/** Renders a screen and waits until prices, rates and history have arrived from the fake servers. */
+async function show(ui: ReactNode) {
+  render(<Providers>{ui}</Providers>);
+  for (let round = 0; round < 20; round++) await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  return document.body.textContent ?? "";
+}
+
+/** Picks an option in the select under a field label. */
+function choose(label: string, option: string) {
+  const select = screen.getByLabelText(label) as HTMLSelectElement;
+  const value = [...select.options].find((candidate) => candidate.text === option)?.value;
+  act(() => { fireEvent.change(select, { target: { value } }); });
+}
+
+// A fixed day, so the bond's accrued interest (and so the totals) stays the same. Only the clock is faked: timers stay real.
+beforeEach(async () => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-24T12:00:00Z")); setLanguage("en"); await seed(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+// Hand-worked numbers. KOIA: 50 bought at 100 (fee 5), 10 sold at 110 (fee 2), 40 left costing 4,004, worth 40 × 120 = 4,800.
+// KOIB: 20 at 40 USD (fee 1) = 801 USD = 3,204 PLN, worth 1,000 USD = 4,000 PLN. EDO bond: 10 × 100 grown to 1,174.10.
+// Cash: Main 10,000 - 5,005 + 162 + 1,098 - 1,000 (the bond) = 5,255; US 2,000 - 801 = 1,199 USD = 4,796 PLN.
+describe("screens with a made-up portfolio", () => {
+  it("Portfolio shows the totals, the rule and every holding", async () => {
+    const text = await show(<pages.Portfolio />);
+    expect(text).toContain("Invested (PLN)9,974.10");
+    expect(text).toContain("Unrealized gain1,766.10");
+    expect(text).toContain("Dividends received (net)162.00");
+    expect(text).toContain("Cash10,051.00");
+    expect(text).toContain("Total20,025.10");
+    expect(text).toContain("KOIA is 24.0% of all accounts (limit 20%)");
+    expect(text).toContain("1,000.00 USD"); // KOIB's value, in its own currency
+    expect(text).toContain("1,174.10"); // the bond
+    expect(text).not.toContain("no exchange rate yet");
+    expect(text).not.toContain("undefined");
+  });
+
+  it("Portfolio filters by account and by tag", async () => {
+    await show(<pages.Portfolio />);
+    choose("Account", "US");
+    expect(document.body.textContent).toContain("Invested (PLN)4,000.00");
+    expect(document.body.textContent).toContain("Cash4,796.00");
+    choose("Account", "All accounts");
+    choose("Tag", "dividend");
+    expect(document.body.textContent).toContain("Invested (PLN)4,800.00");
+    expect(document.body.textContent).not.toContain("Cash"); // cash has no tag
+  });
+
+  it("Company shows the holding, its weight in the whole portfolio and its trades", async () => {
+    const text = await show(<Company id={ids.koia} />);
+    expect(text).toContain("Quantity40");
+    expect(text).toContain("Value (PLN)4,800.00");
+    expect(text).toContain("Unrealized gain796.00");
+    expect(text).toContain("Weight in invested48.1%"); // 4,800 of 9,974.10
+    expect(text).not.toContain("undefined");
+  });
+
+  it("Tax gives 19% of the year's realized gain", async () => {
+    await show(<pages.Tax />);
+    choose("Year", "2024");
+    expect(document.body.textContent).toContain("Tax on sales (PLN)18.43"); // 19% of 1,098 - 1,001 = 97
+  });
+
+  it("the other screens list the made-up data", async () => {
+    expect(await show(<pages.Transactions />)).not.toContain("undefined");
+    cleanup();
+    expect(await show(<pages.Instruments />)).toContain("KOIBKoi BTechhighUSD"); // currency found by the price fetch
+    cleanup();
+    expect(await show(<pages.Rules />)).toContain("fail");
+    cleanup();
+    expect(await show(<pages.Bonds />)).toContain("EDOMain102024-01-15");
+    for (const Page of [pages.Accounts, pages.Settings]) {
+      cleanup();
+      expect((await show(<Page />)).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("Polish shows translated screens", async () => {
+    setLanguage("pl");
+    const text = await show(<pages.Portfolio />);
+    expect(text).toContain("Portfel");
+    expect(text).toContain("Zainwestowano (PLN)9974,10"); // Polish groups digits only from five up
+    expect(text).toContain("21,5% · waluta");
+  });
+});

@@ -12,7 +12,7 @@ import { usePriceUpdates } from "../prices/PriceUpdates";
 import { useRuleResults } from "../portfolio/useRuleResults";
 
 const money = (value: number) => value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+const percent = (value: number) => value.toLocaleString(locale(), { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${money(value)}`;
 
 function age(fetchedAt: string) {
@@ -81,7 +81,7 @@ export function Portfolio() {
   return (
     <Stack gap={4}>
       <Heading level={1} actions={<Button onClick={() => void refresh()} disabled={refreshing}>{refreshing ? t("Refreshing…") : t("Refresh prices")}</Button>}>
-        Portfolio
+        {t("Portfolio")}
       </Heading>
       <Field label={t("Account")}>
         <Select value={accountId} onChange={(event) => setAccountId(event.target.value)}>
@@ -100,7 +100,7 @@ export function Portfolio() {
       {error && <Chip tone="loss">{t("Prices not updated")}: {error}</Chip>}
       <StatTiles>
         <StatTile label={`${t("Invested")} (${baseCurrency})`} value={money(invested)} />
-        <StatTile label={t("Unrealized gain")} value={money(gain)} tone={tone} change={cost > 0 ? `${percent(gain / cost)} · currency ${signed(currencyGain)}` : undefined} />
+        <StatTile label={t("Unrealized gain")} value={money(gain)} tone={tone} change={cost > 0 ? `${percent(gain / cost)} · ${t("currency")} ${signed(currencyGain)}` : undefined} />
         <StatTile label={t("Dividends received (net)")} value={money(dividends)} />
         {!tag && <StatTile label={t("Cash")} value={money(cash)} />}
         {ruleResults.length > 0 && <StatTile label={t("Rules")} value={`${ruleResults.filter((result) => result.ok).length}/${ruleResults.length}`} tone={ruleResults.every((result) => result.ok) ? "gain" : "loss"} />}
@@ -154,8 +154,8 @@ export function Portfolio() {
             numeric: true,
             render: (row) => (row.price ? `${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}${row.price.source !== "manual" && Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS ? " (stale)" : ""}` : "no price"),
           },
-          { key: "value", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : money(row.value)) },
-          { key: "gain", label: t("Gain"), numeric: true, render: (row) => (row.gain === undefined ? "" : money(row.gain)) },
+          { key: "value", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : `${money(row.value)} ${row.price?.currency ?? ""}`) },
+          { key: "gain", label: t("Gain"), numeric: true, render: (row) => (row.gain === undefined ? "" : `${money(row.gain)} ${row.price?.currency ?? ""}`) },
           { key: "weight", label: t("Weight"), numeric: true, render: (row) => (row.weight ? percent(row.weight) : "") },
           {
             key: "key",
