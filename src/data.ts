@@ -70,8 +70,16 @@ export const dayPriceSchema = z.object({
 // NBP's average rate: how many PLN one unit of the currency was worth that day. One series per currency code.
 export const fxRateSchema = z.object({ date: z.string(), pln: z.number() });
 
-// Tags of one holding (an instrument in one account), comma-separated.
-export const positionTagsSchema = z.object({ accountId: z.string(), instrumentId: z.string(), tags: z.string().default("") });
+// What you intend with one holding (an instrument in one account). It stays when you sell out and buy back.
+export const planSchema = z.object({
+  accountId: z.string(),
+  instrumentId: z.string(),
+  plan: z.string().default(""),
+  risk: z.enum(["", "low", "medium", "high"]).default(""), // overrides the company's risk here when set
+  targetPrice: z.number().optional(),
+  stopPrice: z.number().optional(),
+  tags: z.string().default(""), // comma-separated
+});
 
 export const collections = {
   accounts: records(accountSchema),
@@ -82,7 +90,7 @@ export const collections = {
   settings: single(settingsSchema),
   history: series(dayPriceSchema, { key: "date" }),
   fx: series(fxRateSchema, { key: "date" }),
-  positionTags: records(positionTagsSchema),
+  plans: records(planSchema),
 };
 
 export const app = createKoiApp({
@@ -95,7 +103,7 @@ export const app = createKoiApp({
   about:
     "A local portfolio tracker. Accounts hold transactions (buy, sell, dividend, deposit, withdrawal, fee, opening balance) that point to instruments by id. " +
     "Cash and positions are calculated from transactions, never stored. Prices are the latest fetched price per instrument. Notes are one Markdown document per instrument (id = instrument id).",
-  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", positionTags: "write", prices: false, settings: false, history: false, fx: false },
+  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", plans: "write", prices: false, settings: false, history: false, fx: false },
 });
 
 export const { start, KoiShell, useCollection, useSingle, useDocuments, useSeries, RecordModal, fetch } = app;

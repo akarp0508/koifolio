@@ -3,6 +3,7 @@ import { cashBalances, computePositions, type Account, type Tx } from "../calc/p
 type Named = { id: string };
 type Price = { instrumentId: string; price: number; currency: string; fetchedAt: string };
 type Instrument = Named & { ticker: string; sector: string; risk: "low" | "medium" | "high" };
+type Plan = { accountId: string; instrumentId: string; risk: "" | Instrument["risk"]; targetPrice?: number; stopPrice?: number };
 type AccountRecord = Named & Account & { name: string; currency: string };
 
 export type Row = {
@@ -44,6 +45,7 @@ type Input = {
   accounts: AccountRecord[];
   instruments: Instrument[];
   prices: Price[];
+  plans: Plan[];
   /** Converts an amount to the base currency; undefined when no rate is known. */
   toBase: (amount: number, from: string, date?: string) => number | undefined;
   /** The transactions with money converted at each trade's rate, for cost in the base currency. */
@@ -53,7 +55,7 @@ type Input = {
 };
 
 /** The open positions with values in the base currency, the totals, and what needs attention. */
-export function buildPortfolio({ transactions, accounts, instruments, prices, toBase, convertedTransactions, baseCurrency, now = Date.now() }: Input): Portfolio {
+export function buildPortfolio({ transactions, accounts, instruments, prices, plans, toBase, convertedTransactions, baseCurrency, now = Date.now() }: Input): Portfolio {
   const costAtPurchase = new Map(computePositions(convertedTransactions, accounts).map((position) => [`${position.accountId}|${position.instrumentId}`, position.cost]));
   const instrumentOf = new Map(instruments.map((instrument) => [instrument.id, instrument]));
   const accountOf = new Map(accounts.map((account) => [account.id, account]));
@@ -66,12 +68,15 @@ export function buildPortfolio({ transactions, accounts, instruments, prices, to
       const instrument = instrumentOf.get(position.instrumentId);
       const account = accountOf.get(position.accountId);
       const price = priceOf.get(position.instrumentId);
+      const plan = plans.find((candidate) => candidate.accountId === position.accountId && candidate.instrumentId === position.instrumentId);
       const value = price ? position.quantity * price.price : undefined;
       const valueBase = price && value !== undefined ? toBase(value, price.currency) : undefined;
       const costToday = toBase(position.cost, account?.currency ?? baseCurrency); // cost at today's rate
       const costBase = costAtPurchase.get(`${position.accountId}|${position.instrumentId}`) ?? costToday; // cost at the rates of the purchases
       const ticker = instrument?.ticker ?? "?";
       if (position.oversold) attention.push(`${ticker}: sold more than was held`);
+      if (price && plan?.targetPrice !== undefined && price.price >= plan.targetPrice) attention.push(`${ticker}: reached its target price`);
+      if (price && plan?.stopPrice !== undefined && price.price <= plan.stopPrice) attention.push(`${ticker}: fell to its stop price`);
       if (!price) attention.push(`${ticker}: no price yet`);
       else if (now - Date.parse(price.fetchedAt) > STALE_AFTER_MS) attention.push(`${ticker}: price is stale`);
       else if (valueBase === undefined || costBase === undefined) attention.push(`${ticker}: no exchange rate yet`);
@@ -82,7 +87,7 @@ export function buildPortfolio({ transactions, accounts, instruments, prices, to
         ticker,
         account: account?.name ?? "?",
         sector: instrument?.sector || "(no sector)",
-        risk: instrument?.risk ?? "medium",
+        risk: plan?.risk || instrument?.risk || "medium", // the plan's risk wins
         quantity: position.quantity,
         avgCost: position.avgCost,
         price,

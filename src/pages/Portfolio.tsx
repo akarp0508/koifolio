@@ -24,20 +24,20 @@ export function Portfolio() {
   const { records: allAccounts } = useCollection("accounts");
   const { records: instruments } = useCollection("instruments");
   const { records: prices } = useCollection("prices");
-  const { records: positionTags } = useCollection("positionTags");
+  const { records: plans } = useCollection("plans");
   const { refresh, refreshing, error } = usePriceUpdates();
   const { toBase, baseCurrency, rates } = useFx();
   const closes = useCloses();
   const { value: settings } = useSingle("settings");
   const [accountId, setAccountId] = useState(""); // "" = all accounts
   const [tag, setTag] = useState(""); // "" = every tag
-  const [tagging, setTagging] = useState<{ accountId: string; instrumentId: string; ticker: string } | null>(null);
+  const [planning, setPlanning] = useState<{ accountId: string; instrumentId: string; ticker: string } | null>(null);
   const [charted, setCharted] = useState<{ instrumentId: string; ticker: string } | null>(null);
 
   // A holding's tags are its instrument's tags plus its own.
   const tagsOf = (account: string, instrument: string) => [
     ...parseTags(instruments.find((candidate) => candidate.id === instrument)?.tags ?? ""),
-    ...parseTags(positionTags.find((entry) => entry.accountId === account && entry.instrumentId === instrument)?.tags ?? ""),
+    ...parseTags(plans.find((entry) => entry.accountId === account && entry.instrumentId === instrument)?.tags ?? ""),
   ];
   const allTags = [...new Set(allTransactions.flatMap((transaction) => (transaction.instrumentId ? tagsOf(transaction.accountId, transaction.instrumentId) : [])))].sort();
 
@@ -53,7 +53,7 @@ export function Portfolio() {
     () => convertTransactions(transactions, rates, new Map(allAccounts.map((account) => [account.id, account.currency])), baseCurrency, settings.costFxRule),
     [transactions, rates, allAccounts, baseCurrency, settings.costFxRule],
   );
-  const portfolio = buildPortfolio({ transactions, accounts, instruments, prices, toBase, convertedTransactions, baseCurrency });
+  const portfolio = buildPortfolio({ transactions, accounts, instruments, prices, plans, toBase, convertedTransactions, baseCurrency });
   const { rows, counted, invested, cost, gain, cash, attention } = portfolio;
   const currencyGain = counted.reduce((sum, row) => sum + (row.currencyGainBase ?? 0), 0);
 
@@ -152,19 +152,27 @@ export function Portfolio() {
             key: "key",
             label: "",
             render: (row) => (
-              <Button size="small" variant="link" onClick={(event) => { event.stopPropagation(); setTagging({ accountId: row.accountId, instrumentId: row.instrumentId, ticker: row.ticker }); }}>Tags</Button>
+              <Button size="small" variant="link" onClick={(event) => { event.stopPropagation(); setPlanning({ accountId: row.accountId, instrumentId: row.instrumentId, ticker: row.ticker }); }}>Plan</Button>
             ),
           },
         ]}
       />
-      {tagging && (
+      {planning && (
         <RecordModal
-          collection="positionTags"
-          title={`Tags: ${tagging.ticker} in this account`}
-          record={positionTags.find((entry) => entry.accountId === tagging.accountId && entry.instrumentId === tagging.instrumentId)}
-          initial={{ accountId: tagging.accountId, instrumentId: tagging.instrumentId }}
-          fields={{ accountId: { hidden: true }, instrumentId: { hidden: true }, tags: { label: "Tags (comma-separated)" } }}
-          onClose={() => setTagging(null)}
+          collection="plans"
+          title={`Plan: ${planning.ticker} in this account`}
+          record={plans.find((entry) => entry.accountId === planning.accountId && entry.instrumentId === planning.instrumentId)}
+          initial={{ accountId: planning.accountId, instrumentId: planning.instrumentId }}
+          fields={{
+            accountId: { hidden: true },
+            instrumentId: { hidden: true },
+            plan: { long: true },
+            risk: { label: "Risk here (overrides the company's)", options: [{ value: "", label: "Company's risk" }, { value: "low", label: "low" }, { value: "medium", label: "medium" }, { value: "high", label: "high" }] },
+            targetPrice: { label: "Target price" },
+            stopPrice: { label: "Stop price" },
+            tags: { label: "Tags (comma-separated)" },
+          }}
+          onClose={() => setPlanning(null)}
         />
       )}
       {charted && <PositionChart title={charted.ticker} instrumentId={charted.instrumentId} transactions={transactions} onClose={() => setCharted(null)} />}
