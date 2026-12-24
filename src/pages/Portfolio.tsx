@@ -1,7 +1,8 @@
 import { t, locale } from "../i18n";
-import { Button, Card, Chip, Columns, Field, Heading, LineChart, Select, Stack, StatTile, StatTiles, Table } from "koi-ui";
-import { useMemo, useState } from "react";
+import { Bars, Button, Card, Chip, Dashboard, Field, FieldRow, Heading, LineChart, Select, Stack, StatTile, StatTiles, Table, type DashboardItem, type DashboardSize } from "koi-ui";
+import { useMemo, useState, type ReactNode } from "react";
 import { convertTransactions } from "../calc/fx";
+import { computePositions } from "../calc/positions";
 import { changeOver, PERIODS, valueOverTime } from "../calc/portfolioHistory";
 import { RecordModal, useCollection, useSingle } from "../data";
 import { parseTags } from "../portfolio/tags";
@@ -10,10 +11,34 @@ import { breakdown, buildPortfolio, STALE_AFTER_MS } from "../portfolio/rows";
 import { useCloses } from "../prices/HistoryUpdates";
 import { usePriceUpdates } from "../prices/PriceUpdates";
 import { useRuleResults } from "../portfolio/useRuleResults";
+import { useTaxEstimate } from "../portfolio/useTaxEstimate";
 
 const money = (value: number) => value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const percent = (value: number) => value.toLocaleString(locale(), { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${money(value)}`;
+
+// How far back the chart reaches; the period changes under it stay as they are.
+const RANGES = [
+  { label: "1M", days: 30 },
+  { label: "3M", days: 91 },
+  { label: "6M", days: 182 },
+  { label: "1Y", days: 365 },
+  { label: "All", days: Infinity },
+] as const;
+
+// The blocks' sizes are kept per device, like the window size: another screen may want another layout.
+const SIZES_KEY = "koifolio.dashboard.sizes";
+function useBlockSizes() {
+  const [sizes, setSizes] = useState<Record<string, DashboardSize>>(() => {
+    try { return JSON.parse(localStorage.getItem(SIZES_KEY) ?? "{}"); } catch { return {}; }
+  });
+  const resize = (id: string, size: DashboardSize) => setSizes((current) => {
+    const next = { ...current, [id]: size };
+    localStorage.setItem(SIZES_KEY, JSON.stringify(next));
+    return next;
+  });
+  return { sizes, resize };
+}
 
 function age(fetchedAt: string) {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(fetchedAt)) / 60000));
@@ -35,6 +60,10 @@ export function Portfolio() {
   const [accountId, setAccountId] = useState(""); // "" = all accounts
   const [tag, setTag] = useState(""); // "" = every tag
   const [planning, setPlanning] = useState<{ accountId: string; instrumentId: string; ticker: string } | null>(null);
+  const [range, setRange] = useState<(typeof RANGES)[number]["label"]>("1Y");
+  const { sizes, resize } = useBlockSizes();
+  const year = new Date().getFullYear();
+  const tax = useTaxEstimate(year);
 
   // A holding's tags are its instrument's tags plus its own.
   const tagsOf = (account: string, instrument: string) => [
@@ -61,7 +90,11 @@ export function Portfolio() {
   const attention = [...portfolio.attention, ...ruleResults.filter((result) => !result.ok).map((result) => `Rule broken: ${result.message}`)];
   // Net dividends received, converted at each payment's rate: part of the return besides the price gain.
   const dividends = convertedTransactions.filter((tx) => tx.type === "dividend").reduce((sum, tx) => sum + (tx.amount ?? 0) - (tx.taxWithheld ?? 0), 0);
+  const withheld = convertedTransactions.filter((tx) => tx.type === "dividend").reduce((sum, tx) => sum + (tx.taxWithheld ?? 0), 0);
   const currencyGain = counted.reduce((sum, row) => sum + (row.currencyGainBase ?? 0), 0);
+  const realized = computePositions(convertedTransactions, accounts).reduce((sum, position) => sum + position.realizedGain, 0);
+  const bondsValue = bondRows.reduce((sum, bond) => sum + (bond.valueBase ?? 0), 0);
+  const bondsInterest = bondRows.reduce((sum, bond) => sum + (bond.valueBase ?? 0) - (bond.costBase ?? 0), 0);
 
   const history = useMemo(
     () =>
@@ -78,60 +111,149 @@ export function Portfolio() {
   );
 
   const tone = gain >= 0 ? "gain" : "loss";
+  const toneOf = (value: number) => (value >= 0 ? "gain" : "loss");
+  const days = RANGES.find((entry) => entry.label === range)?.days ?? Infinity;
+  const latest = history[history.length - 1]?.date;
+  const from = latest && days !== Infinity ? new Date(Date.parse(latest) - days * 86400000).toISOString().slice(0, 10) : "";
+  const shown = history.filter((point) => point.date >= from);
+  // With a tag chosen there is no cash, so neither total nor paid in means anything: the chart shows the holdings alone.
+  const chartValue = (point: (typeof history)[number]) => (tag ? point.holdings : point.total);
+
+  const holdingsTable = (
+    <Table
+      rows={rows}
+      rowKey={(row) => row.key}
+      onRowClick={(row) => { location.hash = `company/${row.instrumentId}`; }}
+      columns={[
+        { key: "ticker", label: t("Ticker"), render: (row) => (row.oversold ? `${row.ticker} (oversold)` : row.ticker) },
+        { key: "account", label: t("Account") },
+        { key: "quantity", label: t("Quantity"), numeric: true, render: (row) => row.quantity.toLocaleString(locale()) },
+        { key: "avgCost", label: t("Avg cost"), numeric: true, render: (row) => money(row.avgCost) },
+        {
+          key: "price",
+          label: t("Price"),
+          numeric: true,
+          render: (row) => (row.price ? `${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}${row.price.source !== "manual" && Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS ? " (stale)" : ""}` : "no price"),
+        },
+        { key: "value", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : `${money(row.value)} ${row.price?.currency ?? ""}`) },
+        { key: "gain", label: t("Gain"), numeric: true, render: (row) => (row.gain === undefined ? "" : `${money(row.gain)} ${row.price?.currency ?? ""}`) },
+        { key: "weight", label: t("Weight"), numeric: true, render: (row) => (row.weight ? percent(row.weight) : "") },
+        {
+          key: "key",
+          label: "",
+          render: (row) => (
+            <Button size="small" variant="link" onClick={(event) => { event.stopPropagation(); setPlanning({ accountId: row.accountId, instrumentId: row.instrumentId, ticker: row.ticker }); }}>{t("Plan")}</Button>
+          ),
+        },
+      ]}
+    />
+  );
+
+  const blocks: DashboardItem[] = [
+    {
+      id: "chart",
+      label: t("Value over time"),
+      size: { w: 8, h: 6 },
+      content: (
+        <Card
+          title={t("Value over time")}
+          actions={RANGES.map((entry) => (
+            <Button key={entry.label} size="small" variant={entry.label === range ? "primary" : "default"} aria-pressed={entry.label === range} onClick={() => setRange(entry.label)}>
+              {t(entry.label)}
+            </Button>
+          ))}
+        >
+          <Stack gap={3} fill>
+            <LineChart
+              fill
+              label={t("Portfolio value over time")}
+              tone={shown.length > 1 && chartValue(shown[shown.length - 1]) < chartValue(shown[0]) ? "loss" : "gain"}
+              points={shown.map((point) => ({ x: point.date, y: chartValue(point) }))}
+              reference={tag ? undefined : shown.map((point) => ({ x: point.date, y: point.paidIn }))}
+              names={{ line: t("value"), reference: t("what you paid in"), difference: t("gain") }}
+              format={(value) => money(value)}
+            />
+            <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
+              {PERIODS.map(({ label, days: periodDays }) => {
+                const change = changeOver(history, periodDays);
+                return <Chip key={label} tone={change ? toneOf(change.amount) : "neutral"}>{label} {change ? `${signed(change.amount)} (${percent(change.ratio)})` : "–"}</Chip>;
+              })}
+            </div>
+          </Stack>
+        </Card>
+      ),
+    },
+    {
+      id: "sector",
+      label: t("By sector"),
+      size: { w: 4, h: 3 },
+      content: <Card title={t("By sector")}><Bars label={t("By sector")} items={breakdown(counted, invested, (row) => row.sector).map((entry) => ({ label: entry.name, share: entry.share, text: percent(entry.share) }))} /></Card>,
+    },
+    {
+      id: "risk",
+      label: t("By risk"),
+      size: { w: 4, h: 3 },
+      content: <Card title={t("By risk")}><Bars label={t("By risk")} items={breakdown(counted, invested, (row) => row.risk).map((entry) => ({ label: t(entry.name), share: entry.share, text: percent(entry.share) }))} /></Card>,
+    },
+    { id: "holdings", label: t("Holdings"), size: { w: 12, h: 8 }, content: <Card title={t("Holdings")}>{holdingsTable}</Card> },
+  ];
+  if (bondRows.length > 0) {
+    blocks.push({
+      id: "bonds",
+      label: t("Bonds"),
+      size: { w: 12, h: 4 },
+      content: (
+        <Card title={t("Bonds")}>
+          <Table
+            rows={bondRows}
+            rowKey={(bond) => bond.id}
+            columns={[
+              { key: "series", label: t("Series") },
+              { key: "account", label: t("Account") },
+              { key: "purchaseDate", label: t("Bought") },
+              { key: "quantity", label: t("Quantity"), numeric: true },
+              { key: "valuation", label: t("Value"), numeric: true, render: (bond) => money(bond.valuation.value) },
+              { key: "id", label: t("Interest"), numeric: true, render: (bond) => money(bond.valuation.interest) },
+              { key: "accountId", label: t("If redeemed today"), numeric: true, render: (bond) => money(bond.valuation.ifRedeemedToday) },
+            ]}
+          />
+        </Card>
+      ),
+    });
+  }
+
+  const link = (href: string, text: ReactNode) => <a href={href}>{text}</a>;
   return (
     <Stack gap={4}>
       <Heading level={1} actions={<Button onClick={() => void refresh()} disabled={refreshing}>{refreshing ? t("Refreshing…") : t("Refresh prices")}</Button>}>
         {t("Portfolio")}
       </Heading>
-      <Field label={t("Account")}>
-        <Select value={accountId} onChange={(event) => setAccountId(event.target.value)}>
-          <option value="">{t("All accounts")}</option>
-          {allAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
-        </Select>
-      </Field>
-      {allTags.length > 0 && (
-        <Field label={t("Tag")}>
-          <Select value={tag} onChange={(event) => setTag(event.target.value)}>
-            <option value="">{t("All tags")}</option>
-            {allTags.map((name) => <option key={name} value={name}>{name}</option>)}
+      <FieldRow>
+        <Field label={t("Account")}>
+          <Select value={accountId} onChange={(event) => setAccountId(event.target.value)}>
+            <option value="">{t("All accounts")}</option>
+            {allAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
           </Select>
         </Field>
-      )}
+        {allTags.length > 0 && (
+          <Field label={t("Tag")}>
+            <Select value={tag} onChange={(event) => setTag(event.target.value)}>
+              <option value="">{t("All tags")}</option>
+              {allTags.map((name) => <option key={name} value={name}>{name}</option>)}
+            </Select>
+          </Field>
+        )}
+      </FieldRow>
       {error && <Chip tone="loss">{t("Prices not updated")}: {error}</Chip>}
       <StatTiles>
-        <StatTile label={`${t("Invested")} (${baseCurrency})`} value={money(invested)} />
-        <StatTile label={t("Unrealized gain")} value={money(gain)} tone={tone} change={cost > 0 ? `${percent(gain / cost)} · ${t("currency")} ${signed(currencyGain)}` : undefined} />
-        <StatTile label={t("Dividends received (net)")} value={money(dividends)} />
+        <StatTile label={`${t("Value")} (${baseCurrency})`} value={money(tag ? invested : invested + cash)} />
+        <StatTile label={t("Unrealized gain")} value={signed(gain)} tone={tone} change={cost > 0 ? `${percent(gain / cost)} · ${t("currency")} ${signed(currencyGain)}` : undefined} />
+        <StatTile label={t("Realized")} value={signed(realized)} tone={toneOf(realized)} />
+        <StatTile label={t("Dividends (net)")} value={signed(dividends)} tone={toneOf(dividends)} change={withheld > 0 ? `${t("withheld")} ${money(withheld)}` : undefined} changeTone="neutral" />
+        {bondRows.length > 0 && <StatTile label={t("Bonds")} value={link("#bonds", money(bondsValue))} change={`${t("interest")} ${signed(bondsInterest)}`} changeTone={toneOf(bondsInterest)} />}
+        <StatTile label={`${t("Est. tax")} ${year}`} value={link("#tax", money(tax.total))} change={tax.leftOut.length > 0 ? `${t("no rate")}: ${tax.leftOut.join(", ")}` : undefined} changeTone="neutral" />
         {!tag && <StatTile label={t("Cash")} value={money(cash)} />}
-        {ruleResults.length > 0 && <StatTile label={t("Rules")} value={`${ruleResults.filter((result) => result.ok).length}/${ruleResults.length}`} tone={ruleResults.every((result) => result.ok) ? "gain" : "loss"} />}
-        {!tag && <StatTile label={t("Total")} value={money(invested + cash)} />}
       </StatTiles>
-
-      <Card title={t("Value over time")}>
-        <Stack gap={3}>
-          <LineChart
-            label={t("Portfolio value over time")}
-            tone={history.length > 1 && history[history.length - 1].total < history[0].total ? "loss" : "gain"}
-            points={history.map((point) => ({ x: point.date, y: tag ? point.holdings : point.total }))}
-            format={(value) => money(value)}
-          />
-          <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
-            {PERIODS.map(({ label, days }) => {
-              const change = changeOver(history, days);
-              return <Chip key={label} tone={change ? (change.amount >= 0 ? "gain" : "loss") : "neutral"}>{label} {change ? `${signed(change.amount)} (${percent(change.ratio)})` : "–"}</Chip>;
-            })}
-          </div>
-        </Stack>
-      </Card>
-
-      <Columns>
-        <Card title={t("By sector")}>
-          <Table rows={breakdown(counted, invested, (row) => row.sector)} rowKey={(row) => row.name} columns={[{ key: "name", label: t("Sector") }, { key: "value", label: t("Value"), numeric: true, render: (row) => money(row.value) }, { key: "share", label: t("Share"), numeric: true, render: (row) => percent(row.share) }]} />
-        </Card>
-        <Card title={t("By risk")}>
-          <Table rows={breakdown(counted, invested, (row) => row.risk)} rowKey={(row) => row.name} columns={[{ key: "name", label: t("Risk") }, { key: "value", label: t("Value"), numeric: true, render: (row) => money(row.value) }, { key: "share", label: t("Share"), numeric: true, render: (row) => percent(row.share) }]} />
-        </Card>
-      </Columns>
 
       {attention.length > 0 && (
         <Card title={t("Needs attention")}>
@@ -139,33 +261,7 @@ export function Portfolio() {
         </Card>
       )}
 
-      <Table
-        rows={rows}
-        rowKey={(row) => row.key}
-        onRowClick={(row) => { location.hash = `company/${row.instrumentId}`; }}
-        columns={[
-          { key: "ticker", label: t("Ticker"), render: (row) => (row.oversold ? `${row.ticker} (oversold)` : row.ticker) },
-          { key: "account", label: t("Account") },
-          { key: "quantity", label: t("Quantity"), numeric: true, render: (row) => row.quantity.toLocaleString(locale()) },
-          { key: "avgCost", label: t("Avg cost"), numeric: true, render: (row) => money(row.avgCost) },
-          {
-            key: "price",
-            label: t("Price"),
-            numeric: true,
-            render: (row) => (row.price ? `${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}${row.price.source !== "manual" && Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS ? " (stale)" : ""}` : "no price"),
-          },
-          { key: "value", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : `${money(row.value)} ${row.price?.currency ?? ""}`) },
-          { key: "gain", label: t("Gain"), numeric: true, render: (row) => (row.gain === undefined ? "" : `${money(row.gain)} ${row.price?.currency ?? ""}`) },
-          { key: "weight", label: t("Weight"), numeric: true, render: (row) => (row.weight ? percent(row.weight) : "") },
-          {
-            key: "key",
-            label: "",
-            render: (row) => (
-              <Button size="small" variant="link" onClick={(event) => { event.stopPropagation(); setPlanning({ accountId: row.accountId, instrumentId: row.instrumentId, ticker: row.ticker }); }}>{t("Plan")}</Button>
-            ),
-          },
-        ]}
-      />
+      <Dashboard items={blocks} sizes={sizes} onResize={resize} />
       {planning && (
         <RecordModal
           collection="plans"
@@ -183,23 +279,6 @@ export function Portfolio() {
           }}
           onClose={() => setPlanning(null)}
         />
-      )}
-      {bondRows.length > 0 && (
-        <Card title={t("Bonds")}>
-          <Table
-            rows={bondRows}
-            rowKey={(bond) => bond.id}
-            columns={[
-              { key: "series", label: t("Series") },
-              { key: "account", label: t("Account") },
-              { key: "purchaseDate", label: t("Bought") },
-              { key: "quantity", label: t("Quantity"), numeric: true },
-              { key: "valuation", label: t("Value"), numeric: true, render: (bond) => money(bond.valuation.value) },
-              { key: "id", label: t("Interest"), numeric: true, render: (bond) => money(bond.valuation.interest) },
-              { key: "accountId", label: t("If redeemed today"), numeric: true, render: (bond) => money(bond.valuation.ifRedeemedToday) },
-            ]}
-          />
-        </Card>
       )}
     </Stack>
   );

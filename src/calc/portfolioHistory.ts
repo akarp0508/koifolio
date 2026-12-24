@@ -2,7 +2,8 @@ import { NOMINAL, valueBond, type Bond } from "./bonds";
 import { convert, type Rates } from "./fx";
 import { adjustForSplits, type Close, type Tx } from "./positions";
 
-export type ValuePoint = { date: string; holdings: number; cash: number; total: number };
+/** `paidIn`: the money put in so far (deposits and opening balances less withdrawals, and bonds bought with outside money), each at its own day's rate. */
+export type ValuePoint = { date: string; holdings: number; cash: number; total: number; paidIn: number };
 
 type Input = {
   transactions: Tx[];
@@ -13,6 +14,9 @@ type Input = {
   base: string;
   bonds?: Bond[];
 };
+
+/** Money moved into (or out of) the portfolio from outside: what the "paid in" line adds up. */
+const paidInChange = (tx: Tx) => ({ deposit: tx.amount ?? 0, opening: tx.amount ?? 0, withdrawal: -(tx.amount ?? 0) })[tx.type as "deposit"] ?? 0;
 
 const cashChange = (tx: Tx) => {
   const gross = (tx.quantity ?? 0) * (tx.unitPrice ?? 0);
@@ -35,12 +39,15 @@ export function valueOverTime({ transactions, closes, currencyOf, accountCurrenc
   const cash = new Map<string, number>(); // account id -> cash
   const lastClose = new Map<string, number>(); // instrument id -> index into its closes
   let next = 0;
+  let paidIn = 0;
   const result: ValuePoint[] = [];
 
   for (const date of dates) {
     for (; next < sorted.length && sorted[next].date <= date; next++) {
       const tx = sorted[next];
       cash.set(tx.accountId, (cash.get(tx.accountId) ?? 0) + cashChange(tx));
+      const moved = paidInChange(tx);
+      if (moved !== 0) paidIn += convert(rates, moved, accountCurrency.get(tx.accountId) ?? base, base, tx.date) ?? 0;
       if (tx.instrumentId && (tx.type === "buy" || tx.type === "sell")) {
         quantities.set(tx.instrumentId, (quantities.get(tx.instrumentId) ?? 0) + (tx.type === "buy" ? 1 : -1) * (tx.quantity ?? 0));
       }
@@ -56,13 +63,17 @@ export function valueOverTime({ transactions, closes, currencyOf, accountCurrenc
     }
     let cashBase = 0;
     for (const [accountId, balance] of cash) cashBase += convert(rates, balance, accountCurrency.get(accountId) ?? base, base, date) ?? 0;
-    // Bonds are valued from their terms; one bought with the account's money has left its cash.
+    // Bonds are valued from their terms; one bought with the account's money has left its cash,
+    // and one bought with outside money was paid in on its purchase day.
+    let bondsPaidIn = 0;
     for (const bond of bonds) {
       if (bond.purchaseDate > date) continue;
       holdings += convert(rates, valueBond(bond, date).value, accountOfBond(bond), base, date) ?? 0;
-      if (bond.affectsBalance) cashBase -= convert(rates, NOMINAL * bond.quantity, accountOfBond(bond), base, date) ?? 0;
+      const nominal = NOMINAL * bond.quantity;
+      if (bond.affectsBalance) cashBase -= convert(rates, nominal, accountOfBond(bond), base, date) ?? 0;
+      else bondsPaidIn += convert(rates, nominal, accountOfBond(bond), base, bond.purchaseDate) ?? 0;
     }
-    result.push({ date, holdings, cash: cashBase, total: holdings + cashBase });
+    result.push({ date, holdings, cash: cashBase, total: holdings + cashBase, paidIn: paidIn + bondsPaidIn });
   }
   return result;
 }

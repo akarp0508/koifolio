@@ -122,26 +122,30 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe("screens with a made-up portfolio", () => {
   it("Portfolio shows the totals, the rule and every holding", async () => {
     const text = await show(<pages.Portfolio />);
-    expect(text).toContain("Invested (PLN)9,974.10");
-    expect(text).toContain("Unrealized gain1,766.10");
-    expect(text).toContain("Dividends received (net)162.00");
+    expect(text).toContain("Value (PLN)20,025.10"); // invested 9,974.10 plus cash
+    expect(text).toContain("Unrealized gain+1,766.10");
+    expect(text).toContain("Realized+97.00"); // 1,098 - 1,001
+    expect(text).toContain("Est. tax 2026"); // nothing sold or paid in 2026
+    expect(text).toContain("Dividends (net)+162.00");
     expect(text).toContain("Cash10,051.00");
-    expect(text).toContain("Total20,025.10");
+    expect(text).toContain("Bonds1,174.10interest +174.10");
     expect(text).toContain("KOIA is 24.0% of all accounts (limit 20%)");
     expect(text).toContain("1,000.00 USD"); // KOIB's value, in its own currency
     expect(text).toContain("1,174.10"); // the bond
     expect(text).not.toContain("no exchange rate yet");
+    expect(document.querySelector(".koi-chart-reference")).not.toBeNull(); // the "what you paid in" line
+    expect(document.querySelectorAll(".koi-dashboard-item")).toHaveLength(5); // chart, sector, risk, holdings, bonds
     expect(text).not.toContain("undefined");
   });
 
   it("Portfolio filters by account and by tag", async () => {
     await show(<pages.Portfolio />);
     choose("Account", "US");
-    expect(document.body.textContent).toContain("Invested (PLN)4,000.00");
+    expect(document.body.textContent).toContain("Value (PLN)8,796.00"); // 4,000 held plus 4,796 cash
     expect(document.body.textContent).toContain("Cash4,796.00");
     choose("Account", "All accounts");
     choose("Tag", "dividend");
-    expect(document.body.textContent).toContain("Invested (PLN)4,800.00");
+    expect(document.body.textContent).toContain("Value (PLN)4,800.00");
     expect(document.body.textContent).not.toContain("Cash"); // cash has no tag
   });
 
@@ -181,7 +185,7 @@ describe("screens with a made-up portfolio", () => {
     setLanguage("pl");
     const text = await show(<pages.Portfolio />);
     expect(text).toContain("Portfel");
-    expect(text).toContain("Zainwestowano (PLN)9974,10"); // Polish groups digits only from five up
+    expect(text).toContain("Wartość (PLN)20\u00a0025,10"); // Polish groups thousands with a non-breaking space
     expect(text).toContain("21,5% · waluta");
   });
 });
