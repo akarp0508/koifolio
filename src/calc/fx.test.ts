@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convert, type Rates } from "./fx";
+import { convert, convertTransactions, type Rates } from "./fx";
 
 const rates: Rates = {
   USD: [{ date: "2026-01-02", pln: 4 }, { date: "2026-01-05", pln: 5 }],
@@ -17,5 +17,19 @@ describe("fx", () => {
   });
   it("gives undefined without a rate", () => {
     expect(convert(rates, 1, "CHF", "PLN")).toBeUndefined();
+  });
+});
+
+describe("convertTransactions", () => {
+  const buy = { type: "buy", date: "2026-01-05", accountId: "a", unitPrice: 10, fee: 1 };
+  const accounts = new Map([["a", "USD"]]);
+  it("uses the day before for previous_publication", () => {
+    const [tx] = convertTransactions([buy], rates, accounts, "PLN", "previous_publication"); // 2026-01-04 -> rate 4
+    expect(tx.unitPrice).toBe(40);
+    expect(tx.fee).toBe(4);
+  });
+  it("uses the trade date for transaction_date", () => {
+    const [tx] = convertTransactions([buy], rates, accounts, "PLN", "transaction_date"); // rate 5
+    expect(tx.unitPrice).toBe(50);
   });
 });

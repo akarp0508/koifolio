@@ -54,6 +54,8 @@ export const priceSchema = z.object({
 export const settingsSchema = z.object({
   baseCurrency: z.string().length(3).default("PLN"),
   language: z.string().default("en"),
+  // Which rate converts a trade: the last published before it (the Polish tax rule) or the one of its date.
+  costFxRule: z.enum(["previous_publication", "transaction_date"]).default("previous_publication"),
 });
 
 // Finished trading days of one instrument (one series per instrument id), as open, high, low and close.

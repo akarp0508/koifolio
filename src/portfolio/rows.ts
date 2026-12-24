@@ -21,6 +21,8 @@ export type Row = {
   valueBase?: number;
   costBase?: number;
   gainBase?: number;
+  /** Part of gainBase that comes from the currency moving since the purchases. */
+  currencyGainBase?: number;
   weight: number; // share of the invested total, 0 when not counted
   oversold: boolean;
 };
@@ -44,12 +46,15 @@ type Input = {
   prices: Price[];
   /** Converts an amount to the base currency; undefined when no rate is known. */
   toBase: (amount: number, from: string, date?: string) => number | undefined;
+  /** The transactions with money converted at each trade's rate, for cost in the base currency. */
+  convertedTransactions: Tx[];
   baseCurrency: string;
   now?: number;
 };
 
 /** The open positions with values in the base currency, the totals, and what needs attention. */
-export function buildPortfolio({ transactions, accounts, instruments, prices, toBase, baseCurrency, now = Date.now() }: Input): Portfolio {
+export function buildPortfolio({ transactions, accounts, instruments, prices, toBase, convertedTransactions, baseCurrency, now = Date.now() }: Input): Portfolio {
+  const costAtPurchase = new Map(computePositions(convertedTransactions, accounts).map((position) => [`${position.accountId}|${position.instrumentId}`, position.cost]));
   const instrumentOf = new Map(instruments.map((instrument) => [instrument.id, instrument]));
   const accountOf = new Map(accounts.map((account) => [account.id, account]));
   const priceOf = new Map(prices.map((price) => [price.instrumentId, price]));
@@ -63,7 +68,8 @@ export function buildPortfolio({ transactions, accounts, instruments, prices, to
       const price = priceOf.get(position.instrumentId);
       const value = price ? position.quantity * price.price : undefined;
       const valueBase = price && value !== undefined ? toBase(value, price.currency) : undefined;
-      const costBase = toBase(position.cost, account?.currency ?? baseCurrency);
+      const costToday = toBase(position.cost, account?.currency ?? baseCurrency); // cost at today's rate
+      const costBase = costAtPurchase.get(`${position.accountId}|${position.instrumentId}`) ?? costToday; // cost at the rates of the purchases
       const ticker = instrument?.ticker ?? "?";
       if (position.oversold) attention.push(`${ticker}: sold more than was held`);
       if (!price) attention.push(`${ticker}: no price yet`);
@@ -85,6 +91,7 @@ export function buildPortfolio({ transactions, accounts, instruments, prices, to
         valueBase,
         costBase,
         gainBase: valueBase !== undefined && costBase !== undefined ? valueBase - costBase : undefined,
+        currencyGainBase: costToday !== undefined && costBase !== undefined ? costToday - costBase : undefined,
         weight: 0,
         oversold: position.oversold,
       };
