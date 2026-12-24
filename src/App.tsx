@@ -7,6 +7,7 @@ import { PriceUpdates } from "./prices/PriceUpdates";
 import { KoiShell } from "./data";
 import { Accounts } from "./pages/Accounts";
 import { Portfolio } from "./pages/Portfolio";
+import { Bonds } from "./pages/Bonds";
 import { Rules } from "./pages/Rules";
 import { Tax } from "./pages/Tax";
 import { Transactions } from "./pages/Transactions";
@@ -17,6 +18,7 @@ const pages = {
   transactions: { label: "Transactions", Page: Transactions },
   instruments: { label: "Instruments", Page: Instruments },
   tax: { label: "Tax", Page: Tax },
+  bonds: { label: "Bonds", Page: Bonds },
   rules: { label: "Rules", Page: Rules },
   accounts: { label: "Accounts", Page: Accounts },
   settings: { label: "Settings", Page: Settings },
