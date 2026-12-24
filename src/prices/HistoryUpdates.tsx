@@ -7,6 +7,7 @@ import type { HistoryProvider } from "./provider";
 const RECHECK_DAYS = 7; // the source may correct the last days
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 const DEFAULT_DAYS = 30; // for an instrument with no trades yet
+const SLACK_DAYS = 5; // a gap this short at the start is just weekends and holidays with no trading
 
 const today = () => new Date().toISOString().slice(0, 10);
 const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
@@ -40,6 +41,7 @@ export function HistoryUpdates({ children, provider = bankier }: { children: Rea
 function InstrumentHistory({ instrumentId, symbol, isin, provider, publish }: { instrumentId: string; symbol: string; isin?: string; provider: HistoryProvider; publish: (closes: Close[]) => void }) {
   const { records: transactions } = useCollection("transactions");
   const { points, add, loading } = useSeries("history", instrumentId);
+  const firstStored = points[0]?.date;
   const lastStored = points[points.length - 1]?.date;
   useEffect(() => { if (!loading) publish(points); }, [points, loading]); // eslint-disable-line react-hooks/exhaustive-deps
   const firstTrade = transactions.filter((transaction) => transaction.instrumentId === instrumentId).map((transaction) => transaction.date).sort()[0];
@@ -62,5 +64,11 @@ function InstrumentHistory({ instrumentId, symbol, isin, provider, publish }: { 
     const timer = setInterval(() => void update(), CHECK_EVERY_MS);
     return () => clearInterval(timer);
   }, [loading, lastStored === undefined, symbol, isin, firstTrade]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A trade older than the stored days (entered later, or the instrument was added before its trades) needs the days before them.
+  useEffect(() => {
+    if (loading || !firstStored || !firstTrade || firstTrade >= addDays(firstStored, -SLACK_DAYS)) return;
+    provider.daily(symbol, isin, firstTrade, firstStored).then((days) => (days.length > 0 ? add(days) : undefined)).catch(() => {}); // optional: retry next start
+  }, [loading, firstStored, firstTrade, symbol, isin]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
