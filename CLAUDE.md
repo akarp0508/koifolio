@@ -11,7 +11,8 @@ Koifolio is a portfolio tracker that runs fully locally (Tauri + React), the reb
 ## Commands
 
 - `npm run dev`: run the desktop app (`koi-core dev` generates the Tauri project in the git-ignored `.koi/` and starts it). Needs Rust and the system `cargo-tauri`.
-- `npm run typecheck`, `npm run build`.
+- `npm run typecheck`, `npm run build`, `npm test`.
+- Android: `npm run android:init` once, then `npm run android:dev` (a phone on USB) or `npm run android:build -- --apk --debug --target aarch64`. Needs the Android SDK and NDK (`ANDROID_HOME`, `NDK_HOME`).
 
 koi-core and koi-ui are installed from git (see `package.json`). While changing them together with the app, install from the local folders (`npm install --install-links "koi-ui@file:../koi-ui"`, and the same for koi-core) and switch back to the git install before committing `package.json` and the lockfile. After a koi-ui change, also delete `node_modules/.vite` and restart the dev app.
 
