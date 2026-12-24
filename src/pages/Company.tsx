@@ -1,3 +1,4 @@
+import { t, locale } from "../i18n";
 import { Button, Card, Field, Heading, LineChart, Select, Stack, StatTile, StatTiles, Table } from "koi-ui";
 import { useMemo, useState } from "react";
 import { convertTransactions } from "../calc/fx";
@@ -9,7 +10,7 @@ import { useCloses } from "../prices/HistoryUpdates";
 import { InstrumentModal } from "./Instruments";
 import { NoteEditor } from "./NoteEditor";
 
-const money = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (value: number) => value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
 /** One page per company: its numbers (all accounts or one), a chart, the plan, the note and the trades. */
@@ -41,54 +42,54 @@ export function Company({ id }: { id: string }) {
   const values = valueHistory(trades, closes.get(id) ?? []);
   const plan = plans.find((candidate) => candidate.instrumentId === id && candidate.accountId === accountId);
 
-  if (!instrument) return <Heading level={1}>Company not found</Heading>;
+  if (!instrument) return <Heading level={1}>{t("Company not found")}</Heading>;
   return (
     <Stack gap={4}>
-      <Heading level={1} actions={<><Button onClick={() => { location.hash = "instruments"; }}>All instruments</Button><Button onClick={() => setEditing(true)}>Edit</Button></>}>
+      <Heading level={1} actions={<><Button onClick={() => { location.hash = "instruments"; }}>{t("All instruments")}</Button><Button onClick={() => setEditing(true)}>{t("Edit")}</Button></>}>
         {instrument.ticker}{instrument.name ? ` · ${instrument.name}` : ""}
       </Heading>
-      <Field label="Account">
+      <Field label={t("Account")}>
         <Select value={accountId} onChange={(event) => setAccountId(event.target.value)}>
-          <option value="">All accounts</option>
+          <option value="">{t("All accounts")}</option>
           {heldIn.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
         </Select>
       </Field>
       <StatTiles>
-        <StatTile label="Quantity" value={quantity.toLocaleString()} />
-        <StatTile label={`Value (${baseCurrency})`} value={money(value)} />
-        <StatTile label="Unrealized gain" value={money(gain)} tone={gain >= 0 ? "gain" : "loss"} />
-        <StatTile label="Sector · risk" value={`${instrument.sector || "–"} · ${instrument.risk}`} />
-        {rows.length > 0 && portfolio.invested > 0 && <StatTile label="Weight in invested" value={percent(value / portfolio.invested)} />}
+        <StatTile label={t("Quantity")} value={quantity.toLocaleString(locale())} />
+        <StatTile label={`${t("Value")} (${baseCurrency})`} value={money(value)} />
+        <StatTile label={t("Unrealized gain")} value={money(gain)} tone={gain >= 0 ? "gain" : "loss"} />
+        <StatTile label={t("Sector · risk")} value={`${instrument.sector || "–"} · ${instrument.risk}`} />
+        {rows.length > 0 && portfolio.invested > 0 && <StatTile label={t("Weight in invested")} value={percent(value / portfolio.invested)} />}
       </StatTiles>
-      <Card title="Value over time">
+      <Card title={t("Value over time")}>
         <LineChart label={`Value of ${instrument.ticker}`} tone={values.length > 1 && values[values.length - 1].value < values[0].value ? "loss" : "gain"} points={values.map((point) => ({ x: point.date, y: point.value }))} format={money} />
       </Card>
-      <Card title="Plan">
+      <Card title={t("Plan")}>
         {accountId ? (
           <Stack gap={2}>
-            <p>{plan?.plan || "No plan yet."}</p>
-            <p>Target {plan?.targetPrice ?? "–"} · Stop {plan?.stopPrice ?? "–"} · Risk here {plan?.risk || "company's"}</p>
-            <div><Button onClick={() => setPlanning(true)}>Edit plan</Button></div>
+            <p>{plan?.plan || t("No plan yet.")}</p>
+            <p>{t("Target")} {plan?.targetPrice ?? "–"} · {t("Stop")} {plan?.stopPrice ?? "–"} · {t("Risk here")} {plan?.risk ? t(plan.risk) : t("company's")}</p>
+            <div><Button onClick={() => setPlanning(true)}>{t("Edit plan")}</Button></div>
           </Stack>
         ) : (
-          <p>Choose an account to see or edit its plan.</p>
+          <p>{t("Choose an account to see or edit its plan.")}</p>
         )}
       </Card>
-      <Card title="Note">
+      <Card title={t("Note")}>
         <NoteEditor instrumentId={id} title={instrument.ticker} />
       </Card>
-      <Card title="Trades">
+      <Card title={t("Trades")}>
         <Table
           rows={[...trades].sort((a, b) => b.date.localeCompare(a.date))}
           rowKey={(trade) => trade.id}
           columns={[
-            { key: "date", label: "Date" },
-            { key: "type", label: "Type" },
-            { key: "accountId", label: "Account", render: (trade) => accounts.find((account) => account.id === trade.accountId)?.name ?? "?" },
-            { key: "quantity", label: "Quantity", numeric: true },
-            { key: "unitPrice", label: "Unit price", numeric: true },
-            { key: "fee", label: "Fee", numeric: true },
-            { key: "amount", label: "Amount", numeric: true },
+            { key: "date", label: t("Date") },
+            { key: "type", label: t("Type") },
+            { key: "accountId", label: t("Account"), render: (trade) => accounts.find((account) => account.id === trade.accountId)?.name ?? "?" },
+            { key: "quantity", label: t("Quantity"), numeric: true },
+            { key: "unitPrice", label: t("Unit price"), numeric: true },
+            { key: "fee", label: t("Fee"), numeric: true },
+            { key: "amount", label: t("Amount"), numeric: true },
           ]}
         />
       </Card>
@@ -96,17 +97,17 @@ export function Company({ id }: { id: string }) {
       {planning && accountId && (
         <RecordModal
           collection="plans"
-          title={`Plan: ${instrument.ticker}`}
+          title={`${t("Plan")}: ${instrument.ticker}`}
           record={plan}
           initial={{ accountId, instrumentId: id }}
           fields={{
             accountId: { hidden: true },
             instrumentId: { hidden: true },
             plan: { long: true },
-            risk: { label: "Risk here (overrides the company's)", options: [{ value: "", label: "Company's risk" }, { value: "low", label: "low" }, { value: "medium", label: "medium" }, { value: "high", label: "high" }] },
-            targetPrice: { label: "Target price" },
-            stopPrice: { label: "Stop price" },
-            tags: { label: "Tags (comma-separated)" },
+            risk: { label: t("Risk here (overrides the company's)"), options: [{ value: "", label: t("Company's risk") }, { value: "low", label: t("low") }, { value: "medium", label: t("medium") }, { value: "high", label: t("high") }] },
+            targetPrice: { label: t("Target price") },
+            stopPrice: { label: t("Stop price") },
+            tags: { label: t("Tags (comma-separated)") },
           }}
           onClose={() => setPlanning(false)}
         />

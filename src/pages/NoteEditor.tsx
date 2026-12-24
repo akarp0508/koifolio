@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Textarea } from "koi-ui";
 import { useEffect, useState } from "react";
 import { useDocuments } from "../data";
@@ -14,5 +15,5 @@ export function NoteEditor({ instrumentId, title }: { instrumentId: string; titl
     await (note ? update(instrumentId, { body: text }) : create({ id: instrumentId, title, body: text }));
   };
 
-  return <Textarea value={text} onChange={(event) => setText(event.target.value)} onBlur={() => void save()} rows={12} aria-label="Note (Markdown)" />;
+  return <Textarea value={text} onChange={(event) => setText(event.target.value)} onBlur={() => void save()} rows={12} aria-label={t("Note (Markdown)")} />;
 }

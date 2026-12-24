@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Button, Heading, Table } from "koi-ui";
 import { useState } from "react";
 import { RecordModal, useCollection } from "../data";
@@ -11,7 +12,7 @@ export function Accounts() {
 
   return (
     <>
-      <Heading level={1} actions={<Button variant="primary" onClick={() => setEditing("new")}>Add account</Button>}>
+      <Heading level={1} actions={<Button variant="primary" onClick={() => setEditing("new")}>{t("Add account")}</Button>}>
         Accounts
       </Heading>
       <Table
@@ -19,17 +20,17 @@ export function Accounts() {
         rowKey={(account) => account.id}
         onRowClick={(account) => setEditing({ id: account.id })}
         columns={[
-          { key: "name", label: "Name" },
-          { key: "currency", label: "Currency" },
-          { key: "costMethod", label: "Cost method" },
+          { key: "name", label: t("Name") },
+          { key: "currency", label: t("Currency") },
+          { key: "costMethod", label: t("Cost method"), render: (account) => t(account.costMethod) },
         ]}
       />
       {editing && (
         <RecordModal
           collection="accounts"
-          title={edited ? "Edit account" : "New account"}
+          title={edited ? t("Edit account") : t("New account")}
           record={edited}
-          fields={{ costMethod: { label: "Cost method" }, taxRate: { label: "Tax rate (%)" } }}
+          fields={{ name: { label: t("Name") }, currency: { label: t("Currency") }, costMethod: { label: t("Cost method") }, taxRate: { label: t("Tax rate (%)") } }}
           onClose={() => setEditing(null)}
         />
       )}

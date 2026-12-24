@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Button, Heading, Table } from "koi-ui";
 import { useState } from "react";
 import { RecordModal, useCollection } from "../data";
@@ -11,7 +12,7 @@ export function Instruments() {
 
   return (
     <>
-      <Heading level={1} actions={<Button variant="primary" onClick={() => setEditing("new")}>Add instrument</Button>}>
+      <Heading level={1} actions={<Button variant="primary" onClick={() => setEditing("new")}>{t("Add instrument")}</Button>}>
         Instruments
       </Heading>
       <Table
@@ -19,12 +20,12 @@ export function Instruments() {
         rowKey={(instrument) => instrument.id}
         onRowClick={(instrument) => { location.hash = `company/${instrument.id}`; }}
         columns={[
-          { key: "ticker", label: "Ticker" },
-          { key: "name", label: "Name" },
-          { key: "sector", label: "Sector" },
-          { key: "risk", label: "Risk" },
-          { key: "tags", label: "Tags" },
-          { key: "currency", label: "Currency" },
+          { key: "ticker", label: t("Ticker") },
+          { key: "name", label: t("Name") },
+          { key: "sector", label: t("Sector") },
+          { key: "risk", label: t("Risk"), render: (instrument) => t(instrument.risk) },
+          { key: "tags", label: t("Tags") },
+          { key: "currency", label: t("Currency") },
         ]}
       />
       {editing && <InstrumentModal record={edited} onClose={() => setEditing(null)} />}
@@ -41,10 +42,13 @@ export function InstrumentModal({ record, onClose }: { record?: InstrumentRecord
   return (
     <RecordModal
       collection="instruments"
-      title={record ? "Edit instrument" : "New instrument"}
+      title={record ? t("Edit instrument") : t("New instrument")}
       record={record}
       fields={{
-        tags: { label: "Tags (comma-separated)" },
+        ticker: { label: t("Ticker") },
+        name: { label: t("Name") },
+        risk: { label: t("Risk") },
+        tags: { label: t("Tags (comma-separated)") },
         sector: { label: `Sector${sectors.length ? ` (used: ${sectors.join(", ")})` : ""}` },
         symbol: { hidden: true },
         isin: { hidden: true },
