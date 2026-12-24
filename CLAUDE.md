@@ -2,7 +2,7 @@
 
 ## Status
 
-Just started: only the app template from koi-core exists (`src/App.tsx` and `src/data.ts` are its example notes app, to be replaced). Building piece by piece, guided by the plan in `docs/planning/`. Don't write code for a piece until its plan is agreed with the user. Only write into the docs what the user has agreed; open ideas stay in chat. Build one piece at a time.
+v1 and the batches of the old app (history, FX, dashboard, splits, plans, rules, tax, bonds, company page, Polish interface, manual prices) are built; see `docs/planning/`. Work goes by GitHub issues, one branch and PR each. The plan only holds what the user agreed; open ideas stay in chat.
 
 ## What it is
 
