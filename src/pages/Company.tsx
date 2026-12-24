@@ -26,6 +26,8 @@ export function Company({ id }: { id: string }) {
   const [accountId, setAccountId] = useState(""); // "" = all accounts
   const [editing, setEditing] = useState(false);
   const [planning, setPlanning] = useState(false);
+  const [pricing, setPricing] = useState(false);
+  const { update: updatePrice, create: createPrice } = useCollection("prices");
 
   const instrument = instruments.find((candidate) => candidate.id === id);
   const trades = allTransactions.filter((transaction) => transaction.instrumentId === id && (!accountId || transaction.accountId === accountId));
@@ -45,7 +47,7 @@ export function Company({ id }: { id: string }) {
   if (!instrument) return <Heading level={1}>{t("Company not found")}</Heading>;
   return (
     <Stack gap={4}>
-      <Heading level={1} actions={<><Button onClick={() => { location.hash = "instruments"; }}>{t("All instruments")}</Button><Button onClick={() => setEditing(true)}>{t("Edit")}</Button></>}>
+      <Heading level={1} actions={<><Button onClick={() => { location.hash = "instruments"; }}>{t("All instruments")}</Button><Button onClick={() => setPricing(true)}>{t("Set price manually")}</Button><Button onClick={() => setEditing(true)}>{t("Edit")}</Button></>}>
         {instrument.ticker}{instrument.name ? ` · ${instrument.name}` : ""}
       </Heading>
       <Field label={t("Account")}>
@@ -93,6 +95,21 @@ export function Company({ id }: { id: string }) {
           ]}
         />
       </Card>
+      {pricing && (
+        <RecordModal
+          collection="prices"
+          title={t("Manual price")}
+          record={prices.find((price) => price.instrumentId === id)}
+          initial={{ instrumentId: id, currency: instrument.currency ?? baseCurrency }}
+          fields={{ instrumentId: { hidden: true }, fetchedAt: { hidden: true }, source: { hidden: true }, price: { label: t("Price") }, currency: { label: t("Currency") } }}
+          onSave={async ({ price, currency }) => {
+            const fields = { instrumentId: id, price: Number(price), currency: String(currency).toUpperCase(), fetchedAt: new Date().toISOString(), source: "manual" };
+            const existing = prices.find((candidate) => candidate.instrumentId === id);
+            await (existing ? updatePrice(existing.id, fields) : createPrice(fields));
+          }}
+          onClose={() => setPricing(false)}
+        />
+      )}
       {editing && <InstrumentModal record={instrument} onClose={() => setEditing(false)} />}
       {planning && accountId && (
         <RecordModal

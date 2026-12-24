@@ -152,7 +152,7 @@ export function Portfolio() {
             key: "price",
             label: t("Price"),
             numeric: true,
-            render: (row) => (row.price ? `${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}${Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS ? " (stale)" : ""}` : "no price"),
+            render: (row) => (row.price ? `${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}${row.price.source !== "manual" && Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS ? " (stale)" : ""}` : "no price"),
           },
           { key: "value", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : money(row.value)) },
           { key: "gain", label: t("Gain"), numeric: true, render: (row) => (row.gain === undefined ? "" : money(row.gain)) },

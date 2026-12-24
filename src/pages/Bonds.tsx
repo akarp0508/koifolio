@@ -39,7 +39,7 @@ export function Bonds() {
             accountId: { label: t("Account"), options: accounts.map((account) => ({ value: account.id, label: account.name })) },
             quantity: { label: t("Quantity") },
             purchaseDate: { label: t("Purchase date (YYYY-MM-DD)") },
-            rates: { label: t("Yearly rates in percent, comma-separated (the last one repeats)") },
+            rates: { label: t("Yearly rates in percent, comma-separated (the last one repeats; OTS: one rate)") },
             earlyFee: { label: t("Early redemption fee per bond (TOS: 1.00 from Sep 2024, 0.70 before)") },
             affectsBalance: { label: t("The purchase reduced the account's cash") },
           }}

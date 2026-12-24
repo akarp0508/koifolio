@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterEarlyFee, valuePerBond } from "./bonds";
+import { afterEarlyFee, valuePerBond, valueSimple } from "./bonds";
 
 describe("bond value", () => {
   it("accrues on actual days within the first year", () => {
@@ -17,5 +17,13 @@ describe("bond value", () => {
   it("early fee never exceeds the interest earned", () => {
     expect(afterEarlyFee(100.3, 1)).toBeCloseTo(100);
     expect(afterEarlyFee(105, 1)).toBeCloseTo(104);
+  });
+});
+
+describe("simple interest bonds", () => {
+  it("accrue day by day and stop at maturity", () => {
+    expect(valueSimple("2026-01-01", 3, 5, "2026-01-01")).toBe(100);
+    expect(valueSimple("2026-01-01", 3, 5, "2026-02-01")).toBeCloseTo(100 * (1 + 0.05 * (31 / 365)), 2);
+    expect(valueSimple("2026-01-01", 3, 5, "2030-01-01")).toBe(valueSimple("2026-01-01", 3, 5, "2026-04-01"));
   });
 });
