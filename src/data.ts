@@ -15,6 +15,7 @@ export const instrumentSchema = z.object({
   name: z.string().default(""),
   sector: z.string().default(""), // free text
   risk: z.enum(["low", "medium", "high"]).default("medium"),
+  tags: z.string().default(""), // company tags, comma-separated
   isin: z.string().optional(), // needed by the source's Polish history endpoint
   symbol: z.string().optional(), // the price source's own symbol, found by the price fetcher
   currency: z.string().optional(), // found by the price fetcher
@@ -66,6 +67,9 @@ export const dayPriceSchema = z.object({
 // NBP's average rate: how many PLN one unit of the currency was worth that day. One series per currency code.
 export const fxRateSchema = z.object({ date: z.string(), pln: z.number() });
 
+// Tags of one holding (an instrument in one account), comma-separated.
+export const positionTagsSchema = z.object({ accountId: z.string(), instrumentId: z.string(), tags: z.string().default("") });
+
 export const collections = {
   accounts: records(accountSchema),
   instruments: records(instrumentSchema),
@@ -75,6 +79,7 @@ export const collections = {
   settings: single(settingsSchema),
   history: series(dayPriceSchema, { key: "date" }),
   fx: series(fxRateSchema, { key: "date" }),
+  positionTags: records(positionTagsSchema),
 };
 
 export const app = createKoiApp({
@@ -87,7 +92,7 @@ export const app = createKoiApp({
   about:
     "A local portfolio tracker. Accounts hold transactions (buy, sell, dividend, deposit, withdrawal, fee, opening balance) that point to instruments by id. " +
     "Cash and positions are calculated from transactions, never stored. Prices are the latest fetched price per instrument. Notes are one Markdown document per instrument (id = instrument id).",
-  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", prices: false, settings: false, history: false, fx: false },
+  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", positionTags: "write", prices: false, settings: false, history: false, fx: false },
 });
 
 export const { start, KoiShell, useCollection, useSingle, useDocuments, useSeries, RecordModal, fetch } = app;
