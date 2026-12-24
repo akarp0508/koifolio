@@ -231,7 +231,7 @@ export function Portfolio() {
       </FieldRow>
       {error && <Chip tone="loss">{t("Prices not updated")}: {error}</Chip>}
       <StatTiles>
-        <StatTile label={`${t("Value")} (${baseCurrency})`} value={money(tag ? invested : invested + cash)} />
+        <StatTile wide label={`${t("Value")} (${baseCurrency})`} value={money(tag ? invested : invested + cash)} />
         <StatTile label={t("Unrealized gain")} value={signed(gain)} tone={tone} change={cost > 0 ? `${percent(gain / cost)} · ${t("currency")} ${signed(currencyGain)}` : undefined} />
         <StatTile label={t("Realized")} value={signed(realized)} tone={toneOf(realized)} />
         <StatTile label={t("Dividends (net)")} value={signed(dividends)} tone={toneOf(dividends)} change={withheld > 0 ? `${t("withheld")} ${money(withheld)}` : undefined} changeTone="neutral" />
