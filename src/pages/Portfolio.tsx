@@ -8,6 +8,7 @@ import { useFx } from "../fx/FxRates";
 import { breakdown, buildPortfolio, STALE_AFTER_MS } from "../portfolio/rows";
 import { useCloses } from "../prices/HistoryUpdates";
 import { usePriceUpdates } from "../prices/PriceUpdates";
+import { useRuleResults } from "../portfolio/useRuleResults";
 import { PositionChart } from "./PositionChart";
 
 const money = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -28,6 +29,7 @@ export function Portfolio() {
   const { refresh, refreshing, error } = usePriceUpdates();
   const { toBase, baseCurrency, rates } = useFx();
   const closes = useCloses();
+  const ruleResults = useRuleResults();
   const { value: settings } = useSingle("settings");
   const [accountId, setAccountId] = useState(""); // "" = all accounts
   const [tag, setTag] = useState(""); // "" = every tag
@@ -54,7 +56,8 @@ export function Portfolio() {
     [transactions, rates, allAccounts, baseCurrency, settings.costFxRule],
   );
   const portfolio = buildPortfolio({ transactions, accounts, instruments, prices, plans, toBase, convertedTransactions, baseCurrency });
-  const { rows, counted, invested, cost, gain, cash, attention } = portfolio;
+  const { rows, counted, invested, cost, gain, cash } = portfolio;
+  const attention = [...portfolio.attention, ...ruleResults.filter((result) => !result.ok).map((result) => `Rule broken: ${result.message}`)];
   const currencyGain = counted.reduce((sum, row) => sum + (row.currencyGainBase ?? 0), 0);
 
   const history = useMemo(
@@ -95,6 +98,7 @@ export function Portfolio() {
         <StatTile label={`Invested (${baseCurrency})`} value={money(invested)} />
         <StatTile label="Unrealized gain" value={money(gain)} tone={tone} change={cost > 0 ? `${percent(gain / cost)} · currency ${signed(currencyGain)}` : undefined} />
         {!tag && <StatTile label="Cash" value={money(cash)} />}
+        {ruleResults.length > 0 && <StatTile label="Rules" value={`${ruleResults.filter((result) => result.ok).length}/${ruleResults.length}`} tone={ruleResults.every((result) => result.ok) ? "gain" : "loss"} />}
         {!tag && <StatTile label="Total" value={money(invested + cash)} />}
       </StatTiles>
 
