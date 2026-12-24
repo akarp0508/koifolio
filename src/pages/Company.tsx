@@ -11,7 +11,7 @@ import { InstrumentModal } from "./Instruments";
 import { NoteEditor } from "./NoteEditor";
 
 const money = (value: number) => value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+const percent = (value: number) => value.toLocaleString(locale(), { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** One page per company: its numbers (all accounts or one), a chart, the plan, the note and the trades. */
 export function Company({ id }: { id: string }) {
@@ -20,6 +20,7 @@ export function Company({ id }: { id: string }) {
   const { records: allTransactions } = useCollection("transactions");
   const { records: prices } = useCollection("prices");
   const { records: plans } = useCollection("plans");
+  const { records: bonds } = useCollection("bonds");
   const { value: settings } = useSingle("settings");
   const { rates, toBase, baseCurrency } = useFx();
   const closes = useCloses();
@@ -37,6 +38,13 @@ export function Company({ id }: { id: string }) {
     [trades, rates, accounts, baseCurrency, settings.costFxRule],
   );
   const portfolio = buildPortfolio({ transactions: trades, accounts, instruments, prices, plans, bonds: [], toBase, convertedTransactions: converted, baseCurrency });
+  // The whole portfolio in the same account choice, for this company's weight in it.
+  const scope = allTransactions.filter((transaction) => !accountId || transaction.accountId === accountId);
+  const convertedScope = useMemo(
+    () => convertTransactions(scope, rates, new Map(accounts.map((account) => [account.id, account.currency])), baseCurrency, settings.costFxRule),
+    [scope, rates, accounts, baseCurrency, settings.costFxRule],
+  );
+  const whole = buildPortfolio({ transactions: scope, accounts, instruments, prices, plans, bonds: bonds.filter((bond) => !accountId || bond.accountId === accountId), toBase, convertedTransactions: convertedScope, baseCurrency });
   const rows = portfolio.rows.filter((row) => row.instrumentId === id);
   const quantity = rows.reduce((sum, row) => sum + row.quantity, 0);
   const value = portfolio.counted.reduce((sum, row) => sum + (row.valueBase ?? 0), 0);
@@ -61,7 +69,7 @@ export function Company({ id }: { id: string }) {
         <StatTile label={`${t("Value")} (${baseCurrency})`} value={money(value)} />
         <StatTile label={t("Unrealized gain")} value={money(gain)} tone={gain >= 0 ? "gain" : "loss"} />
         <StatTile label={t("Sector · risk")} value={`${instrument.sector || "–"} · ${instrument.risk}`} />
-        {rows.length > 0 && portfolio.invested > 0 && <StatTile label={t("Weight in invested")} value={percent(value / portfolio.invested)} />}
+        {rows.length > 0 && whole.invested > 0 && <StatTile label={t("Weight in invested")} value={percent(value / whole.invested)} />}
       </StatTiles>
       <Card title={t("Value over time")}>
         <LineChart label={`Value of ${instrument.ticker}`} tone={values.length > 1 && values[values.length - 1].value < values[0].value ? "loss" : "gain"} points={values.map((point) => ({ x: point.date, y: point.value }))} format={money} />
@@ -86,12 +94,12 @@ export function Company({ id }: { id: string }) {
           rowKey={(trade) => trade.id}
           columns={[
             { key: "date", label: t("Date") },
-            { key: "type", label: t("Type") },
+            { key: "type", label: t("Type"), render: (trade) => t(trade.type) },
             { key: "accountId", label: t("Account"), render: (trade) => accounts.find((account) => account.id === trade.accountId)?.name ?? "?" },
-            { key: "quantity", label: t("Quantity"), numeric: true },
-            { key: "unitPrice", label: t("Unit price"), numeric: true },
-            { key: "fee", label: t("Fee"), numeric: true },
-            { key: "amount", label: t("Amount"), numeric: true },
+            { key: "quantity", label: t("Quantity"), numeric: true, render: (trade) => trade.quantity ?? "" },
+            { key: "unitPrice", label: t("Unit price"), numeric: true, render: (trade) => trade.unitPrice ?? "" },
+            { key: "fee", label: t("Fee"), numeric: true, render: (trade) => trade.fee ?? "" },
+            { key: "amount", label: t("Amount"), numeric: true, render: (trade) => trade.amount ?? "" },
           ]}
         />
       </Card>

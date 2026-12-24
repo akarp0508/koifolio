@@ -21,7 +21,7 @@ export function Transactions() {
   return (
     <>
       <Heading level={1} actions={<Button variant="primary" onClick={() => setEditing("new")}>{t("Add transaction")}</Button>}>
-        Transactions
+        {t("Transactions")}
       </Heading>
       <Table
         rows={rows}
@@ -32,10 +32,10 @@ export function Transactions() {
           { key: "type", label: t("Type"), render: (transaction) => t(transaction.type) },
           { key: "accountId", label: t("Account"), render: (t) => accountNames.get(t.accountId) ?? "?" },
           { key: "instrumentId", label: t("Instrument"), render: (t) => (t.instrumentId ? instrumentTickers.get(t.instrumentId) ?? "?" : "") },
-          { key: "quantity", label: t("Quantity"), numeric: true },
-          { key: "unitPrice", label: t("Unit price"), numeric: true },
-          { key: "fee", label: t("Fee"), numeric: true },
-          { key: "amount", label: t("Amount"), numeric: true },
+          { key: "quantity", label: t("Quantity"), numeric: true, render: (transaction) => transaction.quantity ?? "" },
+          { key: "unitPrice", label: t("Unit price"), numeric: true, render: (transaction) => transaction.unitPrice ?? "" },
+          { key: "fee", label: t("Fee"), numeric: true, render: (transaction) => transaction.fee ?? "" },
+          { key: "amount", label: t("Amount"), numeric: true, render: (transaction) => transaction.amount ?? "" },
         ]}
       />
       {editing && (

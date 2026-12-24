@@ -13,7 +13,7 @@ export function Accounts() {
   return (
     <>
       <Heading level={1} actions={<Button variant="primary" onClick={() => setEditing("new")}>{t("Add account")}</Button>}>
-        Accounts
+        {t("Accounts")}
       </Heading>
       <Table
         rows={accounts}

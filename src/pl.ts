@@ -1,6 +1,7 @@
 // Polish texts, keyed by the English ones used in the screens.
 export const pl: Record<string, string> = {
   Portfolio: "Portfel",
+  currency: "waluta",
   Transactions: "Transakcje",
   Instruments: "Instrumenty",
   Tax: "Podatek",
