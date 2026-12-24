@@ -1,5 +1,5 @@
 import { convert, type Rates } from "./fx";
-import type { Close, Tx } from "./positions";
+import { adjustForSplits, type Close, type Tx } from "./positions";
 
 export type ValuePoint = { date: string; holdings: number; cash: number; total: number };
 
@@ -15,7 +15,7 @@ type Input = {
 const cashChange = (tx: Tx) => {
   const gross = (tx.quantity ?? 0) * (tx.unitPrice ?? 0);
   const amount = tx.amount ?? 0;
-  return { buy: -(gross + (tx.fee ?? 0)), sell: gross - (tx.fee ?? 0), dividend: amount - (tx.taxWithheld ?? 0), deposit: amount, opening: amount, withdrawal: -amount, fee: -amount }[tx.type];
+  return { buy: -(gross + (tx.fee ?? 0)), sell: gross - (tx.fee ?? 0), dividend: amount - (tx.taxWithheld ?? 0), deposit: amount, opening: amount, withdrawal: -amount, fee: -amount, split: 0 }[tx.type];
 };
 
 /**
@@ -23,7 +23,7 @@ const cashChange = (tx: Tx) => {
  * each converted at that day's rate. Starts at the first transaction. A day where a close or rate is missing counts that holding as 0.
  */
 export function valueOverTime({ transactions, closes, currencyOf, accountCurrency, rates, base }: Input): ValuePoint[] {
-  const sorted = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = [...adjustForSplits(transactions)].sort((a, b) => a.date.localeCompare(b.date));
   if (sorted.length === 0) return [];
   const dates = [...new Set([...closes.values()].flatMap((list) => list.map((close) => close.date)))].filter((date) => date >= sorted[0].date).sort();
 

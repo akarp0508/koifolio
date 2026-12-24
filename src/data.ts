@@ -24,11 +24,11 @@ export const instrumentSchema = z.object({
 // One note per instrument; the document id is the instrument id.
 export const noteSchema = z.object({ title: z.string().default("") });
 
-export const transactionTypes = ["buy", "sell", "dividend", "deposit", "withdrawal", "fee", "opening"] as const;
+export const transactionTypes = ["buy", "sell", "dividend", "deposit", "withdrawal", "fee", "opening", "split"] as const;
 
 // One collection for every type; each type uses only the fields it needs:
 // buy/sell: instrument, quantity, unitPrice, fee. dividend: instrument, amount (gross), taxWithheld.
-// deposit/withdrawal/fee/opening: amount.
+// deposit/withdrawal/fee/opening: amount. split: instrument, ratio (shares after per share before, 10 for a 1:10 split).
 export const transactionSchema = z.object({
   type: z.enum(transactionTypes),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), // YYYY-MM-DD
@@ -39,6 +39,7 @@ export const transactionSchema = z.object({
   fee: z.number().optional(),
   amount: z.number().optional(),
   taxWithheld: z.number().optional(),
+  ratio: z.number().positive().optional(),
 });
 
 // The latest price of one instrument; any device that fetches updates it.
