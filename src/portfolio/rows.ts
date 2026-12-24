@@ -2,7 +2,7 @@ import { NOMINAL, valueBond, type Bond, type BondValuation } from "../calc/bonds
 import { cashBalances, computePositions, type Account, type Tx } from "../calc/positions";
 
 type Named = { id: string };
-type Price = { instrumentId: string; price: number; currency: string; fetchedAt: string };
+type Price = { instrumentId: string; price: number; currency: string; fetchedAt: string; source: string };
 type Instrument = Named & { ticker: string; sector: string; risk: "low" | "medium" | "high" };
 type Plan = { accountId: string; instrumentId: string; risk: "" | Instrument["risk"]; targetPrice?: number; stopPrice?: number };
 type AccountRecord = Named & Account & { name: string; currency: string };
@@ -84,7 +84,7 @@ export function buildPortfolio({ transactions, accounts, instruments, prices, pl
       if (price && plan?.targetPrice !== undefined && price.price >= plan.targetPrice) attention.push(`${ticker}: reached its target price`);
       if (price && plan?.stopPrice !== undefined && price.price <= plan.stopPrice) attention.push(`${ticker}: fell to its stop price`);
       if (!price) attention.push(`${ticker}: no price yet`);
-      else if (now - Date.parse(price.fetchedAt) > STALE_AFTER_MS) attention.push(`${ticker}: price is stale`);
+      else if (price.source !== "manual" && now - Date.parse(price.fetchedAt) > STALE_AFTER_MS) attention.push(`${ticker}: price is stale`);
       else if (valueBase === undefined || costBase === undefined) attention.push(`${ticker}: no exchange rate yet`);
       return {
         key: `${position.accountId}|${position.instrumentId}`,

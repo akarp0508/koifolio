@@ -1,4 +1,20 @@
-export const BOND_SERIES = { TOS: 3, ROS: 6, EDO: 10, ROD: 12 } as const; // term in years
+/**
+ * Series by how their value is worked out:
+ * - capitalising: interest joins the bond each year (TOS, ROS, EDO, ROD), term in years;
+ * - payout: interest is paid out to the account, so the bond stays at its nominal value (COI, ROR, DOR), term in years;
+ * - simple: one interest payment at the end, accruing day by day (OTS), term in months.
+ * Redemption at maturity is not modelled: a matured bond keeps its final value until it is removed.
+ */
+export const BOND_SERIES = {
+  TOS: { kind: "capitalising", months: 36 },
+  ROS: { kind: "capitalising", months: 72 },
+  EDO: { kind: "capitalising", months: 120 },
+  ROD: { kind: "capitalising", months: 144 },
+  COI: { kind: "payout", months: 48 },
+  ROR: { kind: "payout", months: 12 },
+  DOR: { kind: "payout", months: 24 },
+  OTS: { kind: "simple", months: 3 },
+} as const;
 export type BondSeries = keyof typeof BOND_SERIES;
 
 export const NOMINAL = 100;
@@ -16,11 +32,12 @@ export type Bond = {
 
 const day = (date: string) => Date.parse(`${date}T00:00:00Z`);
 const daysBetween = (from: string, to: string) => Math.round((day(to) - day(from)) / 86400000);
-const addYears = (date: string, years: number) => {
+const addMonths = (date: string, months: number) => {
   const moved = new Date(day(date));
-  moved.setUTCFullYear(moved.getUTCFullYear() + years);
+  moved.setUTCMonth(moved.getUTCMonth() + months);
   return moved.toISOString().slice(0, 10);
 };
+const addYears = (date: string, years: number) => addMonths(date, years * 12);
 const wholeYears = (from: string, to: string) => {
   let years = Number(to.slice(0, 4)) - Number(from.slice(0, 4));
   if (addYears(from, years) > to) years--;
@@ -52,9 +69,21 @@ export const afterEarlyFee = (value: number, fee: number) => value - Math.min(fe
 
 export type BondValuation = { value: number; cost: number; interest: number; ifRedeemedToday: number };
 
+/** What a bond that pays interest once, at the end, is worth: simple interest on actual days, up to maturity. */
+export function valueSimple(purchaseDate: string, termMonths: number, ratePercent: number, on: string): number {
+  const end = [on, addMonths(purchaseDate, termMonths)].sort()[0];
+  if (end <= purchaseDate) return NOMINAL;
+  return Math.round(NOMINAL * (1 + (ratePercent / 100) * (daysBetween(purchaseDate, end) / 365)) * 100) / 100;
+}
+
 export function valueBond(bond: Bond, on: string): BondValuation {
-  const perBond = valuePerBond(bond.purchaseDate, BOND_SERIES[bond.series], parseRates(bond.rates), on);
-  const matured = on >= addYears(bond.purchaseDate, BOND_SERIES[bond.series]);
+  const info = BOND_SERIES[bond.series];
+  const rates = parseRates(bond.rates);
+  const perBond =
+    info.kind === "capitalising" ? valuePerBond(bond.purchaseDate, info.months / 12, rates, on)
+    : info.kind === "simple" ? valueSimple(bond.purchaseDate, info.months, rates[0] ?? 0, on)
+    : NOMINAL;
+  const matured = on >= addMonths(bond.purchaseDate, info.months);
   const redeemed = matured ? perBond : afterEarlyFee(perBond, bond.earlyFee ?? 0);
   return {
     value: perBond * bond.quantity,

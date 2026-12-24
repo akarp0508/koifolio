@@ -90,7 +90,7 @@ export const ruleSchema = z.object({
 
 // A purchase of Polish retail bonds, valued from its terms (not from prices). Each purchase is its own lot.
 export const bondSchema = z.object({
-  series: z.enum(["TOS", "ROS", "EDO", "ROD"]),
+  series: z.enum(["TOS", "ROS", "EDO", "ROD", "COI", "ROR", "DOR", "OTS"]),
   accountId: z.string().min(1),
   quantity: z.number().int().positive(),
   purchaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
