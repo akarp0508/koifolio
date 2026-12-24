@@ -1,7 +1,8 @@
 import { Button, Card, Chip, Columns, Field, Heading, LineChart, Select, Stack, StatTile, StatTiles, Table } from "koi-ui";
 import { useMemo, useState } from "react";
 import { changeOver, PERIODS, valueOverTime } from "../calc/portfolioHistory";
-import { useCollection } from "../data";
+import { RecordModal, useCollection } from "../data";
+import { parseTags } from "../portfolio/tags";
 import { useFx } from "../fx/FxRates";
 import { breakdown, buildPortfolio, STALE_AFTER_MS } from "../portfolio/rows";
 import { useCloses } from "../prices/HistoryUpdates";
@@ -22,14 +23,29 @@ export function Portfolio() {
   const { records: allAccounts } = useCollection("accounts");
   const { records: instruments } = useCollection("instruments");
   const { records: prices } = useCollection("prices");
+  const { records: positionTags } = useCollection("positionTags");
   const { refresh, refreshing, error } = usePriceUpdates();
   const { toBase, baseCurrency, rates } = useFx();
   const closes = useCloses();
   const [accountId, setAccountId] = useState(""); // "" = all accounts
+  const [tag, setTag] = useState(""); // "" = every tag
+  const [tagging, setTagging] = useState<{ accountId: string; instrumentId: string; ticker: string } | null>(null);
   const [charted, setCharted] = useState<{ instrumentId: string; ticker: string } | null>(null);
 
+  // A holding's tags are its instrument's tags plus its own.
+  const tagsOf = (account: string, instrument: string) => [
+    ...parseTags(instruments.find((candidate) => candidate.id === instrument)?.tags ?? ""),
+    ...parseTags(positionTags.find((entry) => entry.accountId === account && entry.instrumentId === instrument)?.tags ?? ""),
+  ];
+  const allTags = [...new Set(allTransactions.flatMap((transaction) => (transaction.instrumentId ? tagsOf(transaction.accountId, transaction.instrumentId) : [])))].sort();
+
   const accounts = accountId ? allAccounts.filter((account) => account.id === accountId) : allAccounts;
-  const transactions = accountId ? allTransactions.filter((transaction) => transaction.accountId === accountId) : allTransactions;
+  // With a tag chosen only that tag's trades count; cash has no tag, so it is left out then.
+  const transactions = allTransactions.filter(
+    (transaction) =>
+      (!accountId || transaction.accountId === accountId) &&
+      (!tag || (transaction.instrumentId !== undefined && tagsOf(transaction.accountId, transaction.instrumentId).includes(tag))),
+  );
 
   const portfolio = buildPortfolio({ transactions, accounts, instruments, prices, toBase, baseCurrency });
   const { rows, counted, invested, cost, gain, cash, attention } = portfolio;
@@ -59,12 +75,20 @@ export function Portfolio() {
           {allAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
         </Select>
       </Field>
+      {allTags.length > 0 && (
+        <Field label="Tag">
+          <Select value={tag} onChange={(event) => setTag(event.target.value)}>
+            <option value="">All tags</option>
+            {allTags.map((name) => <option key={name} value={name}>{name}</option>)}
+          </Select>
+        </Field>
+      )}
       {error && <Chip tone="loss">Prices not updated: {error}</Chip>}
       <StatTiles>
         <StatTile label={`Invested (${baseCurrency})`} value={money(invested)} />
         <StatTile label="Unrealized gain" value={money(gain)} tone={tone} change={cost > 0 ? percent(gain / cost) : undefined} />
-        <StatTile label="Cash" value={money(cash)} />
-        <StatTile label="Total" value={money(invested + cash)} />
+        {!tag && <StatTile label="Cash" value={money(cash)} />}
+        {!tag && <StatTile label="Total" value={money(invested + cash)} />}
       </StatTiles>
 
       <Card title="Value over time">
@@ -72,7 +96,7 @@ export function Portfolio() {
           <LineChart
             label="Portfolio value over time"
             tone={history.length > 1 && history[history.length - 1].total < history[0].total ? "loss" : "gain"}
-            points={history.map((point) => ({ x: point.date, y: point.total }))}
+            points={history.map((point) => ({ x: point.date, y: tag ? point.holdings : point.total }))}
             format={(value) => money(value)}
           />
           <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
@@ -117,8 +141,25 @@ export function Portfolio() {
           { key: "value", label: "Value", numeric: true, render: (row) => (row.value === undefined ? "" : money(row.value)) },
           { key: "gain", label: "Gain", numeric: true, render: (row) => (row.gain === undefined ? "" : money(row.gain)) },
           { key: "weight", label: "Weight", numeric: true, render: (row) => (row.weight ? percent(row.weight) : "") },
+          {
+            key: "key",
+            label: "",
+            render: (row) => (
+              <Button size="small" variant="link" onClick={(event) => { event.stopPropagation(); setTagging({ accountId: row.accountId, instrumentId: row.instrumentId, ticker: row.ticker }); }}>Tags</Button>
+            ),
+          },
         ]}
       />
+      {tagging && (
+        <RecordModal
+          collection="positionTags"
+          title={`Tags: ${tagging.ticker} in this account`}
+          record={positionTags.find((entry) => entry.accountId === tagging.accountId && entry.instrumentId === tagging.instrumentId)}
+          initial={{ accountId: tagging.accountId, instrumentId: tagging.instrumentId }}
+          fields={{ accountId: { hidden: true }, instrumentId: { hidden: true }, tags: { label: "Tags (comma-separated)" } }}
+          onClose={() => setTagging(null)}
+        />
+      )}
       {charted && <PositionChart title={charted.ticker} instrumentId={charted.instrumentId} transactions={transactions} onClose={() => setCharted(null)} />}
     </Stack>
   );

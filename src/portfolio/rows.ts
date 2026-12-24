@@ -8,6 +8,7 @@ type AccountRecord = Named & Account & { name: string; currency: string };
 export type Row = {
   key: string;
   instrumentId: string;
+  accountId: string;
   ticker: string;
   account: string;
   sector: string;
@@ -71,6 +72,7 @@ export function buildPortfolio({ transactions, accounts, instruments, prices, to
       return {
         key: `${position.accountId}|${position.instrumentId}`,
         instrumentId: position.instrumentId,
+        accountId: position.accountId,
         ticker,
         account: account?.name ?? "?",
         sector: instrument?.sector || "(no sector)",

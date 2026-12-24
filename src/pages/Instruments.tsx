@@ -25,6 +25,7 @@ export function Instruments() {
           { key: "name", label: "Name" },
           { key: "sector", label: "Sector" },
           { key: "risk", label: "Risk" },
+          { key: "tags", label: "Tags" },
           { key: "currency", label: "Currency" },
           { key: "id", label: "", render: (instrument) => (
             <Button size="small" variant="link" onClick={(event) => { event.stopPropagation(); setNoteOf(instrument.id); }}>Note</Button>
@@ -36,7 +37,7 @@ export function Instruments() {
           collection="instruments"
           title={edited ? "Edit instrument" : "New instrument"}
           record={edited}
-          fields={{ sector: { label: `Sector${sectors.length ? ` (used: ${sectors.join(", ")})` : ""}` }, symbol: { hidden: true }, currency: { hidden: true } }}
+          fields={{ tags: { label: "Tags (comma-separated)" }, sector: { label: `Sector${sectors.length ? ` (used: ${sectors.join(", ")})` : ""}` }, symbol: { hidden: true }, currency: { hidden: true } }}
           onClose={() => setEditing(null)}
         />
       )}
