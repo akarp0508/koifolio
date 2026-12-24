@@ -23,3 +23,23 @@ export function convert(rates: Rates, amount: number, from: string, to: string, 
   const toRate = plnPerUnit(rates, to, date);
   return fromRate === undefined || toRate === undefined ? undefined : (amount * fromRate) / toRate;
 }
+
+export type CostFxRule = "previous_publication" | "transaction_date";
+
+type Convertible = { type: string; date: string; accountId: string; unitPrice?: number; fee?: number; amount?: number; taxWithheld?: number };
+
+/**
+ * Converts every money field of each transaction to the base currency at the rate of its own date (or the day before it),
+ * so the same position calculator then gives cost and realized gains in the base currency, lots and FIFO included.
+ * A transaction whose rate is missing is kept as it was.
+ */
+export function convertTransactions<T extends Convertible>(transactions: T[], rates: Rates, accountCurrency: Map<string, string>, base: string, rule: CostFxRule): T[] {
+  return transactions.map((tx) => {
+    const currency = accountCurrency.get(tx.accountId) ?? base;
+    const rateDate = rule === "previous_publication" ? new Date(Date.parse(tx.date) - 86400000).toISOString().slice(0, 10) : tx.date;
+    const one = convert(rates, 1, currency, base, rateDate);
+    if (one === undefined) return tx;
+    const scale = (value: number | undefined) => (value === undefined ? undefined : value * one);
+    return { ...tx, unitPrice: scale(tx.unitPrice), fee: scale(tx.fee), amount: scale(tx.amount), taxWithheld: scale(tx.taxWithheld) };
+  });
+}

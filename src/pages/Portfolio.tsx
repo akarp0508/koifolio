@@ -1,7 +1,8 @@
 import { Button, Card, Chip, Columns, Field, Heading, LineChart, Select, Stack, StatTile, StatTiles, Table } from "koi-ui";
 import { useMemo, useState } from "react";
+import { convertTransactions } from "../calc/fx";
 import { changeOver, PERIODS, valueOverTime } from "../calc/portfolioHistory";
-import { RecordModal, useCollection } from "../data";
+import { RecordModal, useCollection, useSingle } from "../data";
 import { parseTags } from "../portfolio/tags";
 import { useFx } from "../fx/FxRates";
 import { breakdown, buildPortfolio, STALE_AFTER_MS } from "../portfolio/rows";
@@ -27,6 +28,7 @@ export function Portfolio() {
   const { refresh, refreshing, error } = usePriceUpdates();
   const { toBase, baseCurrency, rates } = useFx();
   const closes = useCloses();
+  const { value: settings } = useSingle("settings");
   const [accountId, setAccountId] = useState(""); // "" = all accounts
   const [tag, setTag] = useState(""); // "" = every tag
   const [tagging, setTagging] = useState<{ accountId: string; instrumentId: string; ticker: string } | null>(null);
@@ -47,8 +49,13 @@ export function Portfolio() {
       (!tag || (transaction.instrumentId !== undefined && tagsOf(transaction.accountId, transaction.instrumentId).includes(tag))),
   );
 
-  const portfolio = buildPortfolio({ transactions, accounts, instruments, prices, toBase, baseCurrency });
+  const convertedTransactions = useMemo(
+    () => convertTransactions(transactions, rates, new Map(allAccounts.map((account) => [account.id, account.currency])), baseCurrency, settings.costFxRule),
+    [transactions, rates, allAccounts, baseCurrency, settings.costFxRule],
+  );
+  const portfolio = buildPortfolio({ transactions, accounts, instruments, prices, toBase, convertedTransactions, baseCurrency });
   const { rows, counted, invested, cost, gain, cash, attention } = portfolio;
+  const currencyGain = counted.reduce((sum, row) => sum + (row.currencyGainBase ?? 0), 0);
 
   const history = useMemo(
     () =>
@@ -86,7 +93,7 @@ export function Portfolio() {
       {error && <Chip tone="loss">Prices not updated: {error}</Chip>}
       <StatTiles>
         <StatTile label={`Invested (${baseCurrency})`} value={money(invested)} />
-        <StatTile label="Unrealized gain" value={money(gain)} tone={tone} change={cost > 0 ? percent(gain / cost) : undefined} />
+        <StatTile label="Unrealized gain" value={money(gain)} tone={tone} change={cost > 0 ? `${percent(gain / cost)} · currency ${signed(currencyGain)}` : undefined} />
         {!tag && <StatTile label="Cash" value={money(cash)} />}
         {!tag && <StatTile label="Total" value={money(invested + cash)} />}
       </StatTiles>
