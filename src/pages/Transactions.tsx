@@ -46,12 +46,13 @@ export function Transactions() {
           fields={{
             date: { label: "Date (YYYY-MM-DD)" },
             accountId: { label: "Account", options: accountChoices },
-            instrumentId: { label: "Instrument (buy, sell, dividend)", options: instrumentChoices },
+            instrumentId: { label: "Instrument (buy, sell, dividend, split)", options: instrumentChoices },
             quantity: { label: "Quantity (buy, sell)" },
             unitPrice: { label: "Unit price (buy, sell)" },
             fee: { label: "Fee (buy, sell)" },
             amount: { label: "Amount (dividend gross, deposit, withdrawal, fee, opening balance)" },
             taxWithheld: { label: "Tax withheld (dividend)" },
+            ratio: { label: "Split ratio (shares after per share before, e.g. 10 for 1:10)" },
           }}
           onClose={() => setEditing(null)}
         />

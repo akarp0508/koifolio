@@ -4,7 +4,7 @@ export type CostMethod = "average" | "fifo";
 
 export type Tx = {
   id: string;
-  type: "buy" | "sell" | "dividend" | "deposit" | "withdrawal" | "fee" | "opening";
+  type: "buy" | "sell" | "dividend" | "deposit" | "withdrawal" | "fee" | "opening" | "split";
   date: string;
   accountId: string;
   instrumentId?: string;
@@ -13,6 +13,8 @@ export type Tx = {
   fee?: number;
   amount?: number;
   taxWithheld?: number;
+  /** Split: shares after per share before. */
+  ratio?: number;
 };
 
 export type Position = {
@@ -28,6 +30,23 @@ export type Position = {
   /** Sold more than was held at some point. */
   oversold: boolean;
 };
+
+/**
+ * Rewrites trades made before a split into today's terms (quantity times the ratio, unit price divided by it),
+ * so positions and the stored split-adjusted closes line up. A trade on the split date counts as after the split.
+ */
+export function adjustForSplits(transactions: Tx[]): Tx[] {
+  const splits = transactions.filter((tx) => tx.type === "split" && tx.instrumentId && tx.ratio);
+  if (splits.length === 0) return transactions;
+  return transactions
+    .filter((tx) => tx.type !== "split")
+    .map((tx) => {
+      if (!tx.instrumentId || (tx.type !== "buy" && tx.type !== "sell")) return tx;
+      const factor = splits.filter((split) => split.instrumentId === tx.instrumentId && split.date > tx.date).reduce((product, split) => product * (split.ratio ?? 1), 1);
+      if (factor === 1) return tx;
+      return { ...tx, quantity: (tx.quantity ?? 0) * factor, unitPrice: (tx.unitPrice ?? 0) / factor };
+    });
+}
 
 export type Account = { id: string; costMethod: CostMethod };
 
@@ -62,7 +81,7 @@ export function computePositions(transactions: Tx[], accounts: Account[]): Posit
   const lotsByKey = new Map<string, Lot[]>();
   const positions = new Map<string, Position>();
 
-  for (const tx of [...transactions].sort(byDate)) {
+  for (const tx of [...adjustForSplits(transactions)].sort(byDate)) {
     if (!tx.instrumentId || !["buy", "sell", "dividend"].includes(tx.type)) continue;
     const key = `${tx.accountId}|${tx.instrumentId}`;
     const position = positions.get(key) ?? { accountId: tx.accountId, instrumentId: tx.instrumentId, quantity: 0, cost: 0, avgCost: 0, realizedGain: 0, dividends: 0, oversold: false };
@@ -105,6 +124,7 @@ export function cashBalances(transactions: Tx[]): Map<string, number> {
       opening: amount,
       withdrawal: -amount,
       fee: -amount,
+      split: 0,
     }[tx.type];
     cash.set(tx.accountId, (cash.get(tx.accountId) ?? 0) + change);
   }
@@ -115,7 +135,7 @@ export type Close = { date: string; close: number };
 
 /** What a holding was worth each day: the quantity held at the end of that day times the close. Days before the first purchase are left out. */
 export function valueHistory(transactions: Tx[], closes: Close[]): { date: string; value: number }[] {
-  const trades = transactions.filter((tx) => tx.type === "buy" || tx.type === "sell").sort((a, b) => a.date.localeCompare(b.date));
+  const trades = adjustForSplits(transactions).filter((tx) => tx.type === "buy" || tx.type === "sell").sort((a, b) => a.date.localeCompare(b.date));
   const result: { date: string; value: number }[] = [];
   let next = 0;
   let quantity = 0;

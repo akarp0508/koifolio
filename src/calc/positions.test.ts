@@ -40,3 +40,14 @@ describe("value history", () => {
     expect(values).toEqual([{ date: "2026-01-15", value: 120 }, { date: "2026-03-02", value: 300 }]);
   });
 });
+
+describe("splits", () => {
+  const withSplit = [...history, tx({ type: "split", date: "2026-02-15", ratio: 10 })];
+  it("rewrites earlier trades in today's terms", () => {
+    const [p] = computePositions(withSplit, [{ id: "a", costMethod: "average" }]);
+    // 10@10 and 10@20 become 100@1 and 100@2; the later sale of 10 is already in new terms
+    expect(p.quantity).toBeCloseTo(190);
+    expect(p.avgCost).toBeCloseTo(1.5);
+    expect(p.realizedGain).toBeCloseTo(10 * 30 - 10 * 1.5);
+  });
+});
