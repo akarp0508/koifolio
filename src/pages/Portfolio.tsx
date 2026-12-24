@@ -26,6 +26,7 @@ export function Portfolio() {
   const { records: instruments } = useCollection("instruments");
   const { records: prices } = useCollection("prices");
   const { records: plans } = useCollection("plans");
+  const { records: allBonds } = useCollection("bonds");
   const { refresh, refreshing, error } = usePriceUpdates();
   const { toBase, baseCurrency, rates } = useFx();
   const closes = useCloses();
@@ -43,6 +44,7 @@ export function Portfolio() {
   ];
   const allTags = [...new Set(allTransactions.flatMap((transaction) => (transaction.instrumentId ? tagsOf(transaction.accountId, transaction.instrumentId) : [])))].sort();
 
+  const bonds = allBonds.filter((bond) => (!accountId || bond.accountId === accountId) && !tag);
   const accounts = accountId ? allAccounts.filter((account) => account.id === accountId) : allAccounts;
   // With a tag chosen only that tag's trades count; cash has no tag, so it is left out then.
   const transactions = allTransactions.filter(
@@ -55,8 +57,8 @@ export function Portfolio() {
     () => convertTransactions(transactions, rates, new Map(allAccounts.map((account) => [account.id, account.currency])), baseCurrency, settings.costFxRule),
     [transactions, rates, allAccounts, baseCurrency, settings.costFxRule],
   );
-  const portfolio = buildPortfolio({ transactions, accounts, instruments, prices, plans, toBase, convertedTransactions, baseCurrency });
-  const { rows, counted, invested, cost, gain, cash } = portfolio;
+  const portfolio = buildPortfolio({ transactions, accounts, instruments, prices, plans, bonds, toBase, convertedTransactions, baseCurrency });
+  const { rows, bondRows, counted, invested, cost, gain, cash } = portfolio;
   const attention = [...portfolio.attention, ...ruleResults.filter((result) => !result.ok).map((result) => `Rule broken: ${result.message}`)];
   // Net dividends received, converted at each payment's rate: part of the return besides the price gain.
   const dividends = convertedTransactions.filter((tx) => tx.type === "dividend").reduce((sum, tx) => sum + (tx.amount ?? 0) - (tx.taxWithheld ?? 0), 0);
@@ -71,8 +73,9 @@ export function Portfolio() {
         accountCurrency: new Map(accounts.map((account) => [account.id, account.currency])),
         rates,
         base: baseCurrency,
+        bonds: bonds.filter((bond) => accounts.some((account) => account.id === bond.accountId)),
       }),
-    [transactions, closes, instruments, accounts, rates, baseCurrency],
+    [transactions, closes, instruments, accounts, rates, baseCurrency, bonds],
   );
 
   const tone = gain >= 0 ? "gain" : "loss";
@@ -181,6 +184,23 @@ export function Portfolio() {
           }}
           onClose={() => setPlanning(null)}
         />
+      )}
+      {bondRows.length > 0 && (
+        <Card title="Bonds">
+          <Table
+            rows={bondRows}
+            rowKey={(bond) => bond.id}
+            columns={[
+              { key: "series", label: "Series" },
+              { key: "account", label: "Account" },
+              { key: "purchaseDate", label: "Bought" },
+              { key: "quantity", label: "Quantity", numeric: true },
+              { key: "valuation", label: "Value", numeric: true, render: (bond) => money(bond.valuation.value) },
+              { key: "id", label: "Interest", numeric: true, render: (bond) => money(bond.valuation.interest) },
+              { key: "accountId", label: "If redeemed today", numeric: true, render: (bond) => money(bond.valuation.ifRedeemedToday) },
+            ]}
+          />
+        </Card>
       )}
       {charted && <PositionChart title={charted.ticker} instrumentId={charted.instrumentId} transactions={transactions} onClose={() => setCharted(null)} />}
     </Stack>

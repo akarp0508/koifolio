@@ -1,3 +1,4 @@
+import { NOMINAL, valueBond, type Bond } from "./bonds";
 import { convert, type Rates } from "./fx";
 import { adjustForSplits, type Close, type Tx } from "./positions";
 
@@ -10,6 +11,7 @@ type Input = {
   accountCurrency: Map<string, string>;
   rates: Rates;
   base: string;
+  bonds?: Bond[];
 };
 
 const cashChange = (tx: Tx) => {
@@ -22,10 +24,12 @@ const cashChange = (tx: Tx) => {
  * The portfolio's value on each trading day, in the base currency: holdings at the latest close up to that day plus cash,
  * each converted at that day's rate. Starts at the first transaction. A day where a close or rate is missing counts that holding as 0.
  */
-export function valueOverTime({ transactions, closes, currencyOf, accountCurrency, rates, base }: Input): ValuePoint[] {
+export function valueOverTime({ transactions, closes, currencyOf, accountCurrency, rates, base, bonds = [] }: Input): ValuePoint[] {
+  const accountOfBond = (bond: Bond) => accountCurrency.get(bond.accountId) ?? base;
   const sorted = [...adjustForSplits(transactions)].sort((a, b) => a.date.localeCompare(b.date));
-  if (sorted.length === 0) return [];
-  const dates = [...new Set([...closes.values()].flatMap((list) => list.map((close) => close.date)))].filter((date) => date >= sorted[0].date).sort();
+  if (sorted.length === 0 && bonds.length === 0) return [];
+  const start = [sorted[0]?.date, ...bonds.map((bond) => bond.purchaseDate)].filter(Boolean).sort()[0] as string;
+  const dates = [...new Set([...closes.values()].flatMap((list) => list.map((close) => close.date)))].filter((date) => date >= start).sort();
 
   const quantities = new Map<string, number>(); // instrument id -> quantity (all accounts shown)
   const cash = new Map<string, number>(); // account id -> cash
@@ -52,6 +56,12 @@ export function valueOverTime({ transactions, closes, currencyOf, accountCurrenc
     }
     let cashBase = 0;
     for (const [accountId, balance] of cash) cashBase += convert(rates, balance, accountCurrency.get(accountId) ?? base, base, date) ?? 0;
+    // Bonds are valued from their terms; one bought with the account's money has left its cash.
+    for (const bond of bonds) {
+      if (bond.purchaseDate > date) continue;
+      holdings += convert(rates, valueBond(bond, date).value, accountOfBond(bond), base, date) ?? 0;
+      if (bond.affectsBalance) cashBase -= convert(rates, NOMINAL * bond.quantity, accountOfBond(bond), base, date) ?? 0;
+    }
     result.push({ date, holdings, cash: cashBase, total: holdings + cashBase });
   }
   return result;

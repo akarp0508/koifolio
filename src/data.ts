@@ -88,6 +88,17 @@ export const ruleSchema = z.object({
   accountId: z.string().default(""), // "" = all accounts together
 });
 
+// A purchase of Polish retail bonds, valued from its terms (not from prices). Each purchase is its own lot.
+export const bondSchema = z.object({
+  series: z.enum(["TOS", "ROS", "EDO", "ROD"]),
+  accountId: z.string().min(1),
+  quantity: z.number().int().positive(),
+  purchaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  rates: z.string().min(1), // yearly rates in percent, comma-separated
+  earlyFee: z.number().min(0).optional(), // per bond, for redeeming early
+  affectsBalance: z.boolean().default(true), // the purchase reduced the account's cash
+});
+
 export const collections = {
   accounts: records(accountSchema),
   instruments: records(instrumentSchema),
@@ -99,6 +110,7 @@ export const collections = {
   fx: series(fxRateSchema, { key: "date" }),
   plans: records(planSchema),
   rules: records(ruleSchema),
+  bonds: records(bondSchema),
 };
 
 export const app = createKoiApp({
@@ -111,7 +123,7 @@ export const app = createKoiApp({
   about:
     "A local portfolio tracker. Accounts hold transactions (buy, sell, dividend, deposit, withdrawal, fee, opening balance) that point to instruments by id. " +
     "Cash and positions are calculated from transactions, never stored. Prices are the latest fetched price per instrument. Notes are one Markdown document per instrument (id = instrument id).",
-  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", plans: "write", rules: "write", prices: false, settings: false, history: false, fx: false },
+  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", plans: "write", rules: "write", bonds: "write", prices: false, settings: false, history: false, fx: false },
 });
 
 export const { start, KoiShell, useCollection, useSingle, useDocuments, useSeries, RecordModal, fetch } = app;

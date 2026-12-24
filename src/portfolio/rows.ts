@@ -1,3 +1,4 @@
+import { NOMINAL, valueBond, type Bond, type BondValuation } from "../calc/bonds";
 import { cashBalances, computePositions, type Account, type Tx } from "../calc/positions";
 
 type Named = { id: string };
@@ -28,8 +29,11 @@ export type Row = {
   oversold: boolean;
 };
 
+export type BondRow = { id: string; series: string; account: string; accountId: string; quantity: number; purchaseDate: string; valuation: BondValuation; valueBase?: number; costBase?: number };
+
 export type Portfolio = {
   rows: Row[];
+  bondRows: BondRow[];
   counted: Row[];
   invested: number;
   cost: number;
@@ -47,6 +51,7 @@ type Input = {
   instruments: Instrument[];
   prices: Price[];
   plans: Plan[];
+  bonds: Bond[];
   /** Converts an amount to the base currency; undefined when no rate is known. */
   toBase: (amount: number, from: string, date?: string) => number | undefined;
   /** The transactions with money converted at each trade's rate, for cost in the base currency. */
@@ -56,7 +61,7 @@ type Input = {
 };
 
 /** The open positions with values in the base currency, the totals, and what needs attention. */
-export function buildPortfolio({ transactions, accounts, instruments, prices, plans, toBase, convertedTransactions, baseCurrency, now = Date.now() }: Input): Portfolio {
+export function buildPortfolio({ transactions, accounts, instruments, prices, plans, bonds, toBase, convertedTransactions, baseCurrency, now = Date.now() }: Input): Portfolio {
   const costAtPurchase = new Map(computePositions(convertedTransactions, accounts).map((position) => [`${position.accountId}|${position.instrumentId}`, position.cost]));
   const instrumentOf = new Map(instruments.map((instrument) => [instrument.id, instrument]));
   const accountOf = new Map(accounts.map((account) => [account.id, account]));
@@ -103,15 +108,30 @@ export function buildPortfolio({ transactions, accounts, instruments, prices, pl
       };
     });
 
+  const today = new Date(now).toISOString().slice(0, 10);
+  const bondRows: BondRow[] = bonds.filter((bond) => accountOf.has(bond.accountId)).map((bond) => {
+    const valuation = valueBond(bond, today);
+    const currency = accountOf.get(bond.accountId)?.currency ?? baseCurrency;
+    return { id: bond.id, series: bond.series, account: accountOf.get(bond.accountId)?.name ?? "?", accountId: bond.accountId, quantity: bond.quantity, purchaseDate: bond.purchaseDate, valuation, valueBase: toBase(valuation.value, currency), costBase: toBase(valuation.cost, currency) };
+  });
+  const countedBonds = bondRows.filter((bond) => bond.valueBase !== undefined && bond.costBase !== undefined);
   const counted = rows.filter((row) => row.valueBase !== undefined && row.costBase !== undefined);
-  const invested = counted.reduce((sum, row) => sum + (row.valueBase ?? 0), 0);
-  const cost = counted.reduce((sum, row) => sum + (row.costBase ?? 0), 0);
-  const gain = counted.reduce((sum, row) => sum + (row.gainBase ?? 0), 0);
+  const bondValue = countedBonds.reduce((sum, bond) => sum + (bond.valueBase ?? 0), 0);
+  const bondCost = countedBonds.reduce((sum, bond) => sum + (bond.costBase ?? 0), 0);
+  const invested = counted.reduce((sum, row) => sum + (row.valueBase ?? 0), 0) + bondValue;
+  const cost = counted.reduce((sum, row) => sum + (row.costBase ?? 0), 0) + bondCost;
+  const gain = counted.reduce((sum, row) => sum + (row.gainBase ?? 0), 0) + (bondValue - bondCost);
   for (const row of counted) row.weight = invested > 0 ? (row.valueBase ?? 0) / invested : 0;
 
   const cashByAccount = new Map([...cashBalances(transactions)].map(([accountId, balance]) => [accountId, toBase(balance, accountOf.get(accountId)?.currency ?? baseCurrency) ?? 0]));
+  // A bond bought with the account's money has already left its cash.
+  for (const bond of bonds) {
+    if (!bond.affectsBalance || !accountOf.has(bond.accountId)) continue;
+    const cost = toBase(NOMINAL * bond.quantity, accountOf.get(bond.accountId)?.currency ?? baseCurrency) ?? 0;
+    cashByAccount.set(bond.accountId, (cashByAccount.get(bond.accountId) ?? 0) - cost);
+  }
   const cash = [...cashByAccount.values()].reduce((sum, value) => sum + value, 0);
-  return { rows, counted, invested, cost, gain, cash, cashByAccount, attention };
+  return { rows, bondRows, counted, invested, cost, gain, cash, cashByAccount, attention };
 }
 
 /** Total value per group (sector or risk) with its share, biggest first. */
