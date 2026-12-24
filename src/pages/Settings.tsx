@@ -1,8 +1,9 @@
 import { t } from "../i18n";
-import { Field, Heading, Input, Select, Stack } from "koi-ui";
+import { Field, Input, Select, Stack } from "koi-ui";
 import { useEffect, useState } from "react";
 import { useSingle } from "../data";
 
+/** Koifolio's own settings, shown as its tab in the settings popup. */
 export function Settings() {
   const { value: settings, update } = useSingle("settings");
   const [currency, setCurrency] = useState(settings.baseCurrency);
@@ -16,7 +17,6 @@ export function Settings() {
 
   return (
     <Stack gap={4}>
-      <Heading level={1}>{t("Settings")}</Heading>
       <Field label={t("Base currency (totals are shown in it)")}>
         <Input value={currency} onChange={(event) => setCurrency(event.target.value)} onBlur={save} maxLength={3} />
       </Field>

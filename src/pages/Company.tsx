@@ -1,5 +1,5 @@
 import { t, locale } from "../i18n";
-import { Button, Card, Field, Heading, LineChart, Select, Stack, StatTile, StatTiles, Table } from "koi-ui";
+import { Button, Card, Heading, LineChart, Stack, StatTile, StatTiles, Table, Tabs } from "koi-ui";
 import { useMemo, useState } from "react";
 import { convertTransactions } from "../calc/fx";
 import { valueHistory } from "../calc/positions";
@@ -58,12 +58,13 @@ export function Company({ id }: { id: string }) {
       <Heading level={1} actions={<><Button onClick={() => { location.hash = "instruments"; }}>{t("All instruments")}</Button><Button onClick={() => setPricing(true)}>{t("Set price manually")}</Button><Button onClick={() => setEditing(true)}>{t("Edit")}</Button></>}>
         {instrument.ticker}{instrument.name ? ` · ${instrument.name}` : ""}
       </Heading>
-      <Field label={t("Account")}>
-        <Select value={accountId} onChange={(event) => setAccountId(event.target.value)}>
-          <option value="">{t("All accounts")}</option>
-          {heldIn.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
-        </Select>
-      </Field>
+      {/* The page below follows the chosen tab, so the tabs themselves carry no content. */}
+      <Tabs
+        label={t("Account")}
+        value={accountId}
+        onChange={setAccountId}
+        tabs={[{ id: "", label: t("All accounts"), content: null }, ...heldIn.map((account) => ({ id: account.id, label: account.name, content: null }))]}
+      />
       <StatTiles>
         <StatTile label={t("Quantity")} value={quantity.toLocaleString(locale())} />
         <StatTile label={`${t("Value")} (${baseCurrency})`} value={money(value)} />

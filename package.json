@@ -17,7 +17,7 @@
     "@tauri-apps/plugin-dialog": "^2",
     "@tauri-apps/plugin-fs": "^2",
     "@tauri-apps/plugin-os": "^2",
-    "koi-core": "git+ssh://git@github.com/akarp0508/koi-core.git",
+    "koi-core": "github:akarp0508/koi-core",
     "koi-ui": "github:akarp0508/koi-ui",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
