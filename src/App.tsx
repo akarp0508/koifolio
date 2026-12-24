@@ -1,10 +1,11 @@
 import { NavItem } from "koi-ui";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { FxRates } from "./fx/FxRates";
 import { Settings } from "./pages/Settings";
 import { HistoryUpdates } from "./prices/HistoryUpdates";
 import { PriceUpdates } from "./prices/PriceUpdates";
-import { KoiShell } from "./data";
+import { KoiShell, useSingle } from "./data";
+import { setLanguage, t } from "./i18n";
 import { Accounts } from "./pages/Accounts";
 import { Portfolio } from "./pages/Portfolio";
 import { Bonds } from "./pages/Bonds";
@@ -44,11 +45,8 @@ export function App() {
   const { Page } = pages[page];
 
   return (
-    <KoiShell
-      nav={(Object.keys(pages) as PageId[]).map((id) => (
-        <NavItem key={id} href={`#${id}`} active={id === page}>{pages[id].label}</NavItem>
-      ))}
-    >
+    <KoiShell nav={<Nav page={page} />}>
+      <Language>
       <FxRates>
         <PriceUpdates>
           <HistoryUpdates>
@@ -56,6 +54,20 @@ export function App() {
           </HistoryUpdates>
         </PriceUpdates>
       </FxRates>
+      </Language>
     </KoiShell>
   );
+}
+
+/** Tells `t` the language setting; the screens below read it while they render. */
+function Language({ children }: { children: ReactNode }) {
+  const { value: settings } = useSingle("settings");
+  setLanguage(settings.language);
+  return <Fragment key={settings.language}>{children}</Fragment>; // remounts the screens when the language changes
+}
+
+function Nav({ page }: { page: PageId }) {
+  const { value: settings } = useSingle("settings");
+  setLanguage(settings.language);
+  return <>{(Object.keys(pages) as PageId[]).map((id) => <NavItem key={id} href={`#${id}`} active={id === page}>{t(pages[id].label)}</NavItem>)}</>;
 }

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Button, Heading, Table } from "koi-ui";
 import { useState } from "react";
 import { RecordModal, useCollection } from "../data";
@@ -19,7 +20,7 @@ export function Transactions() {
 
   return (
     <>
-      <Heading level={1} actions={<Button variant="primary" onClick={() => setEditing("new")}>Add transaction</Button>}>
+      <Heading level={1} actions={<Button variant="primary" onClick={() => setEditing("new")}>{t("Add transaction")}</Button>}>
         Transactions
       </Heading>
       <Table
@@ -27,32 +28,33 @@ export function Transactions() {
         rowKey={(transaction) => transaction.id}
         onRowClick={(transaction) => setEditing({ id: transaction.id })}
         columns={[
-          { key: "date", label: "Date" },
-          { key: "type", label: "Type" },
-          { key: "accountId", label: "Account", render: (t) => accountNames.get(t.accountId) ?? "?" },
-          { key: "instrumentId", label: "Instrument", render: (t) => (t.instrumentId ? instrumentTickers.get(t.instrumentId) ?? "?" : "") },
-          { key: "quantity", label: "Quantity", numeric: true },
-          { key: "unitPrice", label: "Unit price", numeric: true },
-          { key: "fee", label: "Fee", numeric: true },
-          { key: "amount", label: "Amount", numeric: true },
+          { key: "date", label: t("Date") },
+          { key: "type", label: t("Type"), render: (transaction) => t(transaction.type) },
+          { key: "accountId", label: t("Account"), render: (t) => accountNames.get(t.accountId) ?? "?" },
+          { key: "instrumentId", label: t("Instrument"), render: (t) => (t.instrumentId ? instrumentTickers.get(t.instrumentId) ?? "?" : "") },
+          { key: "quantity", label: t("Quantity"), numeric: true },
+          { key: "unitPrice", label: t("Unit price"), numeric: true },
+          { key: "fee", label: t("Fee"), numeric: true },
+          { key: "amount", label: t("Amount"), numeric: true },
         ]}
       />
       {editing && (
         <RecordModal
           collection="transactions"
-          title={edited ? "Edit transaction" : "New transaction"}
+          title={edited ? t("Edit transaction") : t("New transaction")}
           record={edited}
           initial={{ date: new Date().toISOString().slice(0, 10), type: "buy" }}
           fields={{
-            date: { label: "Date (YYYY-MM-DD)" },
-            accountId: { label: "Account", options: accountChoices },
-            instrumentId: { label: "Instrument (buy, sell, dividend, split)", options: instrumentChoices },
-            quantity: { label: "Quantity (buy, sell)" },
-            unitPrice: { label: "Unit price (buy, sell)" },
-            fee: { label: "Fee (buy, sell)" },
-            amount: { label: "Amount (dividend gross, deposit, withdrawal, fee, opening balance)" },
-            taxWithheld: { label: "Tax withheld (dividend)" },
-            ratio: { label: "Split ratio (shares after per share before, e.g. 10 for 1:10)" },
+            type: { label: t("Type") },
+            date: { label: t("Date (YYYY-MM-DD)") },
+            accountId: { label: t("Account"), options: accountChoices },
+            instrumentId: { label: t("Instrument (buy, sell, dividend, split)"), options: instrumentChoices },
+            quantity: { label: t("Quantity (buy, sell)") },
+            unitPrice: { label: t("Unit price (buy, sell)") },
+            fee: { label: t("Fee (buy, sell)") },
+            amount: { label: t("Amount (dividend gross, deposit, withdrawal, fee, opening balance)") },
+            taxWithheld: { label: t("Tax withheld (dividend)") },
+            ratio: { label: t("Split ratio (shares after per share before, e.g. 10 for 1:10)") },
           }}
           onClose={() => setEditing(null)}
         />

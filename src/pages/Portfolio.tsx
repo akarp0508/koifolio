@@ -1,3 +1,4 @@
+import { t, locale } from "../i18n";
 import { Button, Card, Chip, Columns, Field, Heading, LineChart, Select, Stack, StatTile, StatTiles, Table } from "koi-ui";
 import { useMemo, useState } from "react";
 import { convertTransactions } from "../calc/fx";
@@ -10,7 +11,7 @@ import { useCloses } from "../prices/HistoryUpdates";
 import { usePriceUpdates } from "../prices/PriceUpdates";
 import { useRuleResults } from "../portfolio/useRuleResults";
 
-const money = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (value: number) => value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${money(value)}`;
 
@@ -79,37 +80,37 @@ export function Portfolio() {
   const tone = gain >= 0 ? "gain" : "loss";
   return (
     <Stack gap={4}>
-      <Heading level={1} actions={<Button onClick={() => void refresh()} disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh prices"}</Button>}>
+      <Heading level={1} actions={<Button onClick={() => void refresh()} disabled={refreshing}>{refreshing ? t("Refreshing…") : t("Refresh prices")}</Button>}>
         Portfolio
       </Heading>
-      <Field label="Account">
+      <Field label={t("Account")}>
         <Select value={accountId} onChange={(event) => setAccountId(event.target.value)}>
-          <option value="">All accounts</option>
+          <option value="">{t("All accounts")}</option>
           {allAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
         </Select>
       </Field>
       {allTags.length > 0 && (
-        <Field label="Tag">
+        <Field label={t("Tag")}>
           <Select value={tag} onChange={(event) => setTag(event.target.value)}>
-            <option value="">All tags</option>
+            <option value="">{t("All tags")}</option>
             {allTags.map((name) => <option key={name} value={name}>{name}</option>)}
           </Select>
         </Field>
       )}
-      {error && <Chip tone="loss">Prices not updated: {error}</Chip>}
+      {error && <Chip tone="loss">{t("Prices not updated")}: {error}</Chip>}
       <StatTiles>
-        <StatTile label={`Invested (${baseCurrency})`} value={money(invested)} />
-        <StatTile label="Unrealized gain" value={money(gain)} tone={tone} change={cost > 0 ? `${percent(gain / cost)} · currency ${signed(currencyGain)}` : undefined} />
-        <StatTile label="Dividends received (net)" value={money(dividends)} />
-        {!tag && <StatTile label="Cash" value={money(cash)} />}
-        {ruleResults.length > 0 && <StatTile label="Rules" value={`${ruleResults.filter((result) => result.ok).length}/${ruleResults.length}`} tone={ruleResults.every((result) => result.ok) ? "gain" : "loss"} />}
-        {!tag && <StatTile label="Total" value={money(invested + cash)} />}
+        <StatTile label={`${t("Invested")} (${baseCurrency})`} value={money(invested)} />
+        <StatTile label={t("Unrealized gain")} value={money(gain)} tone={tone} change={cost > 0 ? `${percent(gain / cost)} · currency ${signed(currencyGain)}` : undefined} />
+        <StatTile label={t("Dividends received (net)")} value={money(dividends)} />
+        {!tag && <StatTile label={t("Cash")} value={money(cash)} />}
+        {ruleResults.length > 0 && <StatTile label={t("Rules")} value={`${ruleResults.filter((result) => result.ok).length}/${ruleResults.length}`} tone={ruleResults.every((result) => result.ok) ? "gain" : "loss"} />}
+        {!tag && <StatTile label={t("Total")} value={money(invested + cash)} />}
       </StatTiles>
 
-      <Card title="Value over time">
+      <Card title={t("Value over time")}>
         <Stack gap={3}>
           <LineChart
-            label="Portfolio value over time"
+            label={t("Portfolio value over time")}
             tone={history.length > 1 && history[history.length - 1].total < history[0].total ? "loss" : "gain"}
             points={history.map((point) => ({ x: point.date, y: tag ? point.holdings : point.total }))}
             format={(value) => money(value)}
@@ -124,16 +125,16 @@ export function Portfolio() {
       </Card>
 
       <Columns>
-        <Card title="By sector">
-          <Table rows={breakdown(counted, invested, (row) => row.sector)} rowKey={(row) => row.name} columns={[{ key: "name", label: "Sector" }, { key: "value", label: "Value", numeric: true, render: (row) => money(row.value) }, { key: "share", label: "Share", numeric: true, render: (row) => percent(row.share) }]} />
+        <Card title={t("By sector")}>
+          <Table rows={breakdown(counted, invested, (row) => row.sector)} rowKey={(row) => row.name} columns={[{ key: "name", label: t("Sector") }, { key: "value", label: t("Value"), numeric: true, render: (row) => money(row.value) }, { key: "share", label: t("Share"), numeric: true, render: (row) => percent(row.share) }]} />
         </Card>
-        <Card title="By risk">
-          <Table rows={breakdown(counted, invested, (row) => row.risk)} rowKey={(row) => row.name} columns={[{ key: "name", label: "Risk" }, { key: "value", label: "Value", numeric: true, render: (row) => money(row.value) }, { key: "share", label: "Share", numeric: true, render: (row) => percent(row.share) }]} />
+        <Card title={t("By risk")}>
+          <Table rows={breakdown(counted, invested, (row) => row.risk)} rowKey={(row) => row.name} columns={[{ key: "name", label: t("Risk") }, { key: "value", label: t("Value"), numeric: true, render: (row) => money(row.value) }, { key: "share", label: t("Share"), numeric: true, render: (row) => percent(row.share) }]} />
         </Card>
       </Columns>
 
       {attention.length > 0 && (
-        <Card title="Needs attention">
+        <Card title={t("Needs attention")}>
           <ul>{attention.map((item) => <li key={item}>{item}</li>)}</ul>
         </Card>
       )}
@@ -143,24 +144,24 @@ export function Portfolio() {
         rowKey={(row) => row.key}
         onRowClick={(row) => { location.hash = `company/${row.instrumentId}`; }}
         columns={[
-          { key: "ticker", label: "Ticker", render: (row) => (row.oversold ? `${row.ticker} (oversold)` : row.ticker) },
-          { key: "account", label: "Account" },
-          { key: "quantity", label: "Quantity", numeric: true, render: (row) => row.quantity.toLocaleString() },
-          { key: "avgCost", label: "Avg cost", numeric: true, render: (row) => money(row.avgCost) },
+          { key: "ticker", label: t("Ticker"), render: (row) => (row.oversold ? `${row.ticker} (oversold)` : row.ticker) },
+          { key: "account", label: t("Account") },
+          { key: "quantity", label: t("Quantity"), numeric: true, render: (row) => row.quantity.toLocaleString(locale()) },
+          { key: "avgCost", label: t("Avg cost"), numeric: true, render: (row) => money(row.avgCost) },
           {
             key: "price",
-            label: "Price",
+            label: t("Price"),
             numeric: true,
             render: (row) => (row.price ? `${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}${Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS ? " (stale)" : ""}` : "no price"),
           },
-          { key: "value", label: "Value", numeric: true, render: (row) => (row.value === undefined ? "" : money(row.value)) },
-          { key: "gain", label: "Gain", numeric: true, render: (row) => (row.gain === undefined ? "" : money(row.gain)) },
-          { key: "weight", label: "Weight", numeric: true, render: (row) => (row.weight ? percent(row.weight) : "") },
+          { key: "value", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : money(row.value)) },
+          { key: "gain", label: t("Gain"), numeric: true, render: (row) => (row.gain === undefined ? "" : money(row.gain)) },
+          { key: "weight", label: t("Weight"), numeric: true, render: (row) => (row.weight ? percent(row.weight) : "") },
           {
             key: "key",
             label: "",
             render: (row) => (
-              <Button size="small" variant="link" onClick={(event) => { event.stopPropagation(); setPlanning({ accountId: row.accountId, instrumentId: row.instrumentId, ticker: row.ticker }); }}>Plan</Button>
+              <Button size="small" variant="link" onClick={(event) => { event.stopPropagation(); setPlanning({ accountId: row.accountId, instrumentId: row.instrumentId, ticker: row.ticker }); }}>{t("Plan")}</Button>
             ),
           },
         ]}
@@ -175,27 +176,27 @@ export function Portfolio() {
             accountId: { hidden: true },
             instrumentId: { hidden: true },
             plan: { long: true },
-            risk: { label: "Risk here (overrides the company's)", options: [{ value: "", label: "Company's risk" }, { value: "low", label: "low" }, { value: "medium", label: "medium" }, { value: "high", label: "high" }] },
-            targetPrice: { label: "Target price" },
-            stopPrice: { label: "Stop price" },
-            tags: { label: "Tags (comma-separated)" },
+            risk: { label: t("Risk here (overrides the company's)"), options: [{ value: "", label: t("Company's risk") }, { value: "low", label: t("low") }, { value: "medium", label: t("medium") }, { value: "high", label: t("high") }] },
+            targetPrice: { label: t("Target price") },
+            stopPrice: { label: t("Stop price") },
+            tags: { label: t("Tags (comma-separated)") },
           }}
           onClose={() => setPlanning(null)}
         />
       )}
       {bondRows.length > 0 && (
-        <Card title="Bonds">
+        <Card title={t("Bonds")}>
           <Table
             rows={bondRows}
             rowKey={(bond) => bond.id}
             columns={[
-              { key: "series", label: "Series" },
-              { key: "account", label: "Account" },
-              { key: "purchaseDate", label: "Bought" },
-              { key: "quantity", label: "Quantity", numeric: true },
-              { key: "valuation", label: "Value", numeric: true, render: (bond) => money(bond.valuation.value) },
-              { key: "id", label: "Interest", numeric: true, render: (bond) => money(bond.valuation.interest) },
-              { key: "accountId", label: "If redeemed today", numeric: true, render: (bond) => money(bond.valuation.ifRedeemedToday) },
+              { key: "series", label: t("Series") },
+              { key: "account", label: t("Account") },
+              { key: "purchaseDate", label: t("Bought") },
+              { key: "quantity", label: t("Quantity"), numeric: true },
+              { key: "valuation", label: t("Value"), numeric: true, render: (bond) => money(bond.valuation.value) },
+              { key: "id", label: t("Interest"), numeric: true, render: (bond) => money(bond.valuation.interest) },
+              { key: "accountId", label: t("If redeemed today"), numeric: true, render: (bond) => money(bond.valuation.ifRedeemedToday) },
             ]}
           />
         </Card>
