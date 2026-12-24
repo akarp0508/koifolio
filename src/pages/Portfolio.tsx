@@ -58,6 +58,8 @@ export function Portfolio() {
   const portfolio = buildPortfolio({ transactions, accounts, instruments, prices, plans, toBase, convertedTransactions, baseCurrency });
   const { rows, counted, invested, cost, gain, cash } = portfolio;
   const attention = [...portfolio.attention, ...ruleResults.filter((result) => !result.ok).map((result) => `Rule broken: ${result.message}`)];
+  // Net dividends received, converted at each payment's rate: part of the return besides the price gain.
+  const dividends = convertedTransactions.filter((tx) => tx.type === "dividend").reduce((sum, tx) => sum + (tx.amount ?? 0) - (tx.taxWithheld ?? 0), 0);
   const currencyGain = counted.reduce((sum, row) => sum + (row.currencyGainBase ?? 0), 0);
 
   const history = useMemo(
@@ -97,6 +99,7 @@ export function Portfolio() {
       <StatTiles>
         <StatTile label={`Invested (${baseCurrency})`} value={money(invested)} />
         <StatTile label="Unrealized gain" value={money(gain)} tone={tone} change={cost > 0 ? `${percent(gain / cost)} · currency ${signed(currencyGain)}` : undefined} />
+        <StatTile label="Dividends received (net)" value={money(dividends)} />
         {!tag && <StatTile label="Cash" value={money(cash)} />}
         {ruleResults.length > 0 && <StatTile label="Rules" value={`${ruleResults.filter((result) => result.ok).length}/${ruleResults.length}`} tone={ruleResults.every((result) => result.ok) ? "gain" : "loss"} />}
         {!tag && <StatTile label="Total" value={money(invested + cash)} />}
