@@ -152,6 +152,9 @@ describe("screens with a made-up portfolio", () => {
     expect(text).toContain("Unrealized gain796.00");
     expect(text).toContain("Weight in invested48.1%"); // 4,800 of 9,974.10
     expect(text).not.toContain("undefined");
+    act(() => { fireEvent.click(screen.getByRole("tab", { name: "Main" })); });
+    expect(document.body.textContent).toContain("No plan yet."); // a plan belongs to one account
+
   });
 
   it("Tax gives 19% of the year's realized gain", async () => {
@@ -168,7 +171,7 @@ describe("screens with a made-up portfolio", () => {
     expect(await show(<pages.Rules />)).toContain("fail");
     cleanup();
     expect(await show(<pages.Bonds />)).toContain("EDOMain102024-01-15");
-    for (const Page of [pages.Accounts, pages.Settings]) {
+    for (const Page of [pages.Accounts, pages.Settings]) { // Settings: the app's tab in the settings popup
       cleanup();
       expect((await show(<Page />)).length).toBeGreaterThan(0);
     }

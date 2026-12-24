@@ -23,7 +23,6 @@ const pages = {
   bonds: { label: "Bonds", Page: Bonds },
   rules: { label: "Rules", Page: Rules },
   accounts: { label: "Accounts", Page: Accounts },
-  settings: { label: "Settings", Page: Settings },
 };
 type PageId = keyof typeof pages;
 
@@ -45,7 +44,7 @@ export function App() {
   const { Page } = pages[page];
 
   return (
-    <KoiShell nav={<Nav page={page} />}>
+    <KoiShell nav={<Nav page={page} />} settings={<Settings />}>
       <Language>
       <FxRates>
         <PriceUpdates>
