@@ -43,8 +43,9 @@ export function App() {
   }, []);
   const { Page } = pages[page];
 
+  // On a phone the menu is a drawer: seven entries are too many for a bottom bar.
   return (
-    <KoiShell nav={<Nav page={page} />} settings={<Settings />}>
+    <KoiShell nav={<Nav page={page} />} settings={<Settings />} phoneNav="drawer">
       <Language>
       <FxRates>
         <PriceUpdates>
