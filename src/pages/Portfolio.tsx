@@ -9,7 +9,6 @@ import { breakdown, buildPortfolio, STALE_AFTER_MS } from "../portfolio/rows";
 import { useCloses } from "../prices/HistoryUpdates";
 import { usePriceUpdates } from "../prices/PriceUpdates";
 import { useRuleResults } from "../portfolio/useRuleResults";
-import { PositionChart } from "./PositionChart";
 
 const money = (value: number) => value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
@@ -35,7 +34,6 @@ export function Portfolio() {
   const [accountId, setAccountId] = useState(""); // "" = all accounts
   const [tag, setTag] = useState(""); // "" = every tag
   const [planning, setPlanning] = useState<{ accountId: string; instrumentId: string; ticker: string } | null>(null);
-  const [charted, setCharted] = useState<{ instrumentId: string; ticker: string } | null>(null);
 
   // A holding's tags are its instrument's tags plus its own.
   const tagsOf = (account: string, instrument: string) => [
@@ -143,7 +141,7 @@ export function Portfolio() {
       <Table
         rows={rows}
         rowKey={(row) => row.key}
-        onRowClick={(row) => setCharted({ instrumentId: row.instrumentId, ticker: row.ticker })}
+        onRowClick={(row) => { location.hash = `company/${row.instrumentId}`; }}
         columns={[
           { key: "ticker", label: "Ticker", render: (row) => (row.oversold ? `${row.ticker} (oversold)` : row.ticker) },
           { key: "account", label: "Account" },
@@ -202,7 +200,6 @@ export function Portfolio() {
           />
         </Card>
       )}
-      {charted && <PositionChart title={charted.ticker} instrumentId={charted.instrumentId} transactions={transactions} onClose={() => setCharted(null)} />}
     </Stack>
   );
 }

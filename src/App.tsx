@@ -11,6 +11,7 @@ import { Bonds } from "./pages/Bonds";
 import { Rules } from "./pages/Rules";
 import { Tax } from "./pages/Tax";
 import { Transactions } from "./pages/Transactions";
+import { Company } from "./pages/Company";
 import { Instruments } from "./pages/Instruments";
 
 const pages = {
@@ -25,12 +26,18 @@ const pages = {
 };
 type PageId = keyof typeof pages;
 
-const pageFromHash = (): PageId => (location.hash.slice(1) in pages ? (location.hash.slice(1) as PageId) : "portfolio");
+const companyId = () => (location.hash.startsWith("#company/") ? location.hash.slice("#company/".length) : null);
+const pageFromHash = (): PageId => {
+  const hash = location.hash.slice(1);
+  if (companyId()) return "instruments"; // a company page belongs under Instruments in the menu
+  return hash in pages ? (hash as PageId) : "portfolio";
+};
 
 export function App() {
   const [page, setPage] = useState(pageFromHash);
+  const [company, setCompany] = useState(companyId);
   useEffect(() => {
-    const update = () => setPage(pageFromHash());
+    const update = () => { setPage(pageFromHash()); setCompany(companyId()); };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
@@ -45,7 +52,7 @@ export function App() {
       <FxRates>
         <PriceUpdates>
           <HistoryUpdates>
-            <Page />
+            {company ? <Company id={company} /> : <Page />}
           </HistoryUpdates>
         </PriceUpdates>
       </FxRates>
