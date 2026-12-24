@@ -4,7 +4,6 @@ import { bankier } from "./bankier";
 import type { PriceProvider } from "./provider";
 
 const EVERY_MS = 15 * 60 * 1000;
-export const STALE_AFTER_MS = 60 * 60 * 1000;
 
 type PriceUpdatesValue = { refresh: () => Promise<void>; refreshing: boolean; error: string | null };
 const PriceUpdatesContext = createContext<PriceUpdatesValue>({ refresh: async () => {}, refreshing: false, error: null });
