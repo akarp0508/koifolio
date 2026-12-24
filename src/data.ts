@@ -81,6 +81,13 @@ export const planSchema = z.object({
   tags: z.string().default(""), // comma-separated
 });
 
+// A check on the portfolio: no company above `percent` of the value (plus cash), or at least `percent` in low risk (cash counts as low).
+export const ruleSchema = z.object({
+  kind: z.enum(["max_per_company", "min_low_risk"]),
+  percent: z.number().min(0).max(100),
+  accountId: z.string().default(""), // "" = all accounts together
+});
+
 export const collections = {
   accounts: records(accountSchema),
   instruments: records(instrumentSchema),
@@ -91,6 +98,7 @@ export const collections = {
   history: series(dayPriceSchema, { key: "date" }),
   fx: series(fxRateSchema, { key: "date" }),
   plans: records(planSchema),
+  rules: records(ruleSchema),
 };
 
 export const app = createKoiApp({
@@ -103,7 +111,7 @@ export const app = createKoiApp({
   about:
     "A local portfolio tracker. Accounts hold transactions (buy, sell, dividend, deposit, withdrawal, fee, opening balance) that point to instruments by id. " +
     "Cash and positions are calculated from transactions, never stored. Prices are the latest fetched price per instrument. Notes are one Markdown document per instrument (id = instrument id).",
-  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", plans: "write", prices: false, settings: false, history: false, fx: false },
+  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", plans: "write", rules: "write", prices: false, settings: false, history: false, fx: false },
 });
 
 export const { start, KoiShell, useCollection, useSingle, useDocuments, useSeries, RecordModal, fetch } = app;

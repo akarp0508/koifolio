@@ -35,6 +35,7 @@ export type Portfolio = {
   cost: number;
   gain: number;
   cash: number;
+  cashByAccount: Map<string, number>; // in the base currency
   attention: string[];
 };
 
@@ -108,8 +109,9 @@ export function buildPortfolio({ transactions, accounts, instruments, prices, pl
   const gain = counted.reduce((sum, row) => sum + (row.gainBase ?? 0), 0);
   for (const row of counted) row.weight = invested > 0 ? (row.valueBase ?? 0) / invested : 0;
 
-  const cash = [...cashBalances(transactions)].reduce((sum, [accountId, balance]) => sum + (toBase(balance, accountOf.get(accountId)?.currency ?? baseCurrency) ?? 0), 0);
-  return { rows, counted, invested, cost, gain, cash, attention };
+  const cashByAccount = new Map([...cashBalances(transactions)].map(([accountId, balance]) => [accountId, toBase(balance, accountOf.get(accountId)?.currency ?? baseCurrency) ?? 0]));
+  const cash = [...cashByAccount.values()].reduce((sum, value) => sum + value, 0);
+  return { rows, counted, invested, cost, gain, cash, cashByAccount, attention };
 }
 
 /** Total value per group (sector or risk) with its share, biggest first. */
