@@ -1,5 +1,5 @@
 import { t, locale } from "../i18n";
-import { Bars, Button, Card, Chip, Dashboard, Field, FieldRow, Heading, LineChart, Select, Stack, StatTile, StatTiles, Table, type DashboardItem, type DashboardSize } from "koi-ui";
+import { Bars, Button, Card, Chip, Field, FieldRow, Heading, LineChart, ResizableRow, Select, Stack, StatTile, StatTiles, Table } from "koi-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { convertTransactions } from "../calc/fx";
 import { computePositions } from "../calc/positions";
@@ -26,18 +26,24 @@ const RANGES = [
   { label: "All", days: Infinity },
 ] as const;
 
-// The blocks' sizes are kept per device, like the window size: another screen may want another layout.
-const SIZES_KEY = "koifolio.dashboard.sizes";
-function useBlockSizes() {
-  const [sizes, setSizes] = useState<Record<string, DashboardSize>>(() => {
-    try { return JSON.parse(localStorage.getItem(SIZES_KEY) ?? "{}"); } catch { return {}; }
+// The layout is kept per device, like the window size: another screen may want another one.
+// `split` is the chart's share of the top row; `heights` are row heights in pixels (absent = the default).
+type Layout = { split?: number; heights: Record<string, number | undefined> };
+const LAYOUT_KEY = "koifolio.dashboard.layout";
+function useLayout() {
+  const [layout, setLayout] = useState<Layout>(() => {
+    try { return { heights: {}, ...JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}") }; } catch { return { heights: {} }; }
   });
-  const resize = (id: string, size: DashboardSize) => setSizes((current) => {
-    const next = { ...current, [id]: size };
-    localStorage.setItem(SIZES_KEY, JSON.stringify(next));
+  const change = (update: (current: Layout) => Layout) => setLayout((current) => {
+    const next = update(current);
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(next));
     return next;
   });
-  return { sizes, resize };
+  return {
+    layout,
+    setSplit: (split: number | undefined) => change((current) => ({ ...current, split })),
+    setHeight: (row: string) => (height: number | undefined) => change((current) => ({ ...current, heights: { ...current.heights, [row]: height } })),
+  };
 }
 
 function age(fetchedAt: string) {
@@ -61,7 +67,7 @@ export function Portfolio() {
   const [tag, setTag] = useState(""); // "" = every tag
   const [planning, setPlanning] = useState<{ accountId: string; instrumentId: string; ticker: string } | null>(null);
   const [range, setRange] = useState<(typeof RANGES)[number]["label"]>("1Y");
-  const { sizes, resize } = useBlockSizes();
+  const { layout, setSplit, setHeight } = useLayout();
   const year = new Date().getFullYear();
   const tax = useTaxEstimate(year);
 
@@ -149,78 +155,57 @@ export function Portfolio() {
     />
   );
 
-  const blocks: DashboardItem[] = [
-    {
-      id: "chart",
-      label: t("Value over time"),
-      size: { w: 8, h: 6 },
-      content: (
-        <Card
-          title={t("Value over time")}
-          actions={RANGES.map((entry) => (
-            <Button key={entry.label} size="small" variant={entry.label === range ? "primary" : "default"} aria-pressed={entry.label === range} onClick={() => setRange(entry.label)}>
-              {t(entry.label)}
-            </Button>
-          ))}
-        >
-          <Stack gap={3} fill>
-            <LineChart
-              fill
-              label={t("Portfolio value over time")}
-              tone={shown.length > 1 && chartValue(shown[shown.length - 1]) < chartValue(shown[0]) ? "loss" : "gain"}
-              points={shown.map((point) => ({ x: point.date, y: chartValue(point) }))}
-              reference={tag ? undefined : shown.map((point) => ({ x: point.date, y: point.paidIn }))}
-              names={{ line: t("value"), reference: t("what you paid in"), difference: t("gain") }}
-              format={(value) => money(value)}
-            />
-            <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
-              {PERIODS.map(({ label, days: periodDays }) => {
-                const change = changeOver(history, periodDays);
-                return <Chip key={label} tone={change ? toneOf(change.amount) : "neutral"}>{label} {change ? `${signed(change.amount)} (${percent(change.ratio)})` : "–"}</Chip>;
-              })}
-            </div>
-          </Stack>
-        </Card>
-      ),
-    },
-    {
-      id: "sector",
-      label: t("By sector"),
-      size: { w: 4, h: 3 },
-      content: <Card title={t("By sector")}><Bars label={t("By sector")} items={breakdown(counted, invested, (row) => row.sector).map((entry) => ({ label: entry.name, share: entry.share, text: percent(entry.share) }))} /></Card>,
-    },
-    {
-      id: "risk",
-      label: t("By risk"),
-      size: { w: 4, h: 3 },
-      content: <Card title={t("By risk")}><Bars label={t("By risk")} items={breakdown(counted, invested, (row) => row.risk).map((entry) => ({ label: t(entry.name), share: entry.share, text: percent(entry.share) }))} /></Card>,
-    },
-    { id: "holdings", label: t("Holdings"), size: { w: 12, h: 8 }, content: <Card title={t("Holdings")}>{holdingsTable}</Card> },
-  ];
-  if (bondRows.length > 0) {
-    blocks.push({
-      id: "bonds",
-      label: t("Bonds"),
-      size: { w: 12, h: 4 },
-      content: (
-        <Card title={t("Bonds")}>
-          <Table
-            rows={bondRows}
-            rowKey={(bond) => bond.id}
-            columns={[
-              { key: "series", label: t("Series") },
-              { key: "account", label: t("Account") },
-              { key: "purchaseDate", label: t("Bought") },
-              { key: "quantity", label: t("Quantity"), numeric: true },
-              { key: "valuation", label: t("Value"), numeric: true, render: (bond) => money(bond.valuation.value) },
-              { key: "id", label: t("Interest"), numeric: true, render: (bond) => money(bond.valuation.interest) },
-              { key: "accountId", label: t("If redeemed today"), numeric: true, render: (bond) => money(bond.valuation.ifRedeemedToday) },
-            ]}
-          />
-        </Card>
-      ),
-    });
-  }
+  const chartCard = (
+    <Card
+      title={t("Value over time")}
+      actions={RANGES.map((entry) => (
+        <Button key={entry.label} size="small" variant={entry.label === range ? "primary" : "default"} aria-pressed={entry.label === range} onClick={() => setRange(entry.label)}>
+          {t(entry.label)}
+        </Button>
+      ))}
+    >
+      <Stack gap={3} fill>
+        <LineChart
+          fill
+          label={t("Portfolio value over time")}
+          tone={shown.length > 1 && chartValue(shown[shown.length - 1]) < chartValue(shown[0]) ? "loss" : "gain"}
+          points={shown.map((point) => ({ x: point.date, y: chartValue(point) }))}
+          reference={tag ? undefined : shown.map((point) => ({ x: point.date, y: point.paidIn }))}
+          names={{ line: t("value"), reference: t("what you paid in"), difference: t("gain") }}
+          format={(value) => money(value)}
+        />
+        <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
+          {PERIODS.map(({ label, days: periodDays }) => {
+            const change = changeOver(history, periodDays);
+            return <Chip key={label} tone={change ? toneOf(change.amount) : "neutral"}>{label} {change ? `${signed(change.amount)} (${percent(change.ratio)})` : "–"}</Chip>;
+          })}
+        </div>
+      </Stack>
+    </Card>
+  );
+  const breakdowns = (
+    <Stack gap={4}>
+      <Card title={t("By sector")}><Bars label={t("By sector")} items={breakdown(counted, invested, (row) => row.sector).map((entry) => ({ label: entry.name, share: entry.share, text: percent(entry.share) }))} /></Card>
+      <Card title={t("By risk")}><Bars label={t("By risk")} items={breakdown(counted, invested, (row) => row.risk).map((entry) => ({ label: t(entry.name), share: entry.share, text: percent(entry.share) }))} /></Card>
+    </Stack>
+  );
+  const bondsCard = (
+    <Card title={t("Bonds")}>
+      <Table
+        rows={bondRows}
+        rowKey={(bond) => bond.id}
+        columns={[
+          { key: "series", label: t("Series") },
+          { key: "account", label: t("Account") },
+          { key: "purchaseDate", label: t("Bought") },
+          { key: "quantity", label: t("Quantity"), numeric: true },
+          { key: "valuation", label: t("Value"), numeric: true, render: (bond) => money(bond.valuation.value) },
+          { key: "id", label: t("Interest"), numeric: true, render: (bond) => money(bond.valuation.interest) },
+          { key: "accountId", label: t("If redeemed today"), numeric: true, render: (bond) => money(bond.valuation.ifRedeemedToday) },
+        ]}
+      />
+    </Card>
+  );
 
   const link = (href: string, text: ReactNode) => <a href={href}>{text}</a>;
   return (
@@ -261,7 +246,21 @@ export function Portfolio() {
         </Card>
       )}
 
-      <Dashboard items={blocks} sizes={sizes} onResize={resize} />
+      {/* No gaps between the rows: the bar under each row is the space, and dragging it changes the row's height. */}
+      <div>
+        <ResizableRow label={t("Value over time")} split={layout.split} defaultSplit={0.66} onSplitChange={setSplit} height={layout.heights.chart ?? 400} onHeightChange={setHeight("chart")} minHeight={240}>
+          {chartCard}
+          {breakdowns}
+        </ResizableRow>
+        <ResizableRow label={t("Holdings")} height={layout.heights.holdings} onHeightChange={setHeight("holdings")}>
+          <Card title={t("Holdings")}>{holdingsTable}</Card>
+        </ResizableRow>
+        {bondRows.length > 0 && (
+          <ResizableRow label={t("Bonds")} height={layout.heights.bonds} onHeightChange={setHeight("bonds")}>
+            {bondsCard}
+          </ResizableRow>
+        )}
+      </div>
       {planning && (
         <RecordModal
           collection="plans"
