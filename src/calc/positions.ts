@@ -27,6 +27,8 @@ export type Position = {
   realizedGain: number;
   /** Net dividends received. */
   dividends: number;
+  /** The realized gain of each sale. */
+  sales: { date: string; gain: number }[];
   /** Sold more than was held at some point. */
   oversold: boolean;
 };
@@ -84,7 +86,7 @@ export function computePositions(transactions: Tx[], accounts: Account[]): Posit
   for (const tx of [...adjustForSplits(transactions)].sort(byDate)) {
     if (!tx.instrumentId || !["buy", "sell", "dividend"].includes(tx.type)) continue;
     const key = `${tx.accountId}|${tx.instrumentId}`;
-    const position = positions.get(key) ?? { accountId: tx.accountId, instrumentId: tx.instrumentId, quantity: 0, cost: 0, avgCost: 0, realizedGain: 0, dividends: 0, oversold: false };
+    const position = positions.get(key) ?? { accountId: tx.accountId, instrumentId: tx.instrumentId, quantity: 0, cost: 0, avgCost: 0, realizedGain: 0, dividends: 0, sales: [], oversold: false };
     const lots = lotsByKey.get(key) ?? [];
     const quantity = tx.quantity ?? 0;
     const gross = quantity * (tx.unitPrice ?? 0);
@@ -96,6 +98,7 @@ export function computePositions(transactions: Tx[], accounts: Account[]): Posit
       const sold = quantity - missing;
       const proceeds = quantity > 0 ? ((gross - (tx.fee ?? 0)) * sold) / quantity : 0;
       position.realizedGain += proceeds - cost;
+      position.sales.push({ date: tx.date, gain: proceeds - cost });
       if (missing > 1e-9) position.oversold = true;
     } else {
       position.dividends += (tx.amount ?? 0) - (tx.taxWithheld ?? 0);
