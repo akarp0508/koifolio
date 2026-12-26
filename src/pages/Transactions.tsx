@@ -1,7 +1,7 @@
 import { t, locale } from "../i18n";
 import { Button, Chip, Field, FieldRow, Heading, Select, SortPicker, Table, Toned, type Column, type Sort } from "koi-ui";
 import { useState, type MouseEvent } from "react";
-import { cashChange, heldOn, type Tx } from "../calc/positions";
+import { cashChange, sharesForDividend, type Tx } from "../calc/positions";
 import { RecordModal, useCollection } from "../data";
 import { money, signed, toneOf } from "../format";
 
@@ -56,8 +56,8 @@ export function Transactions() {
   const detailOf = (tx: Row) => {
     if (tx.type === "buy" || tx.type === "sell") return `${(tx.quantity ?? 0).toLocaleString(locale())} × ${money(tx.unitPrice ?? 0)} ${tx.currency}`;
     if (tx.type === "dividend" && tx.instrumentId) {
-      // Shares held that day × the gross dividend per share.
-      const shares = heldOn(transactions, tx.accountId, tx.instrumentId, tx.date);
+      // Shares it was paid on × the gross dividend per share.
+      const shares = sharesForDividend(transactions, tx.accountId, tx.instrumentId, tx.date);
       return shares > 0 ? `${shares.toLocaleString(locale())} × ${money((tx.amount ?? 0) / shares)} ${tx.currency}` : "";
     }
     if (tx.type === "split") return `1 : ${tx.ratio ?? "?"}`;

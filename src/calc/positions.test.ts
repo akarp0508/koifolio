@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashBalances, computePositions, heldOn, valueHistory, type Tx } from "./positions";
+import { cashBalances, computePositions, heldOn, sharesForDividend, valueHistory, type Tx } from "./positions";
 
 const tx = (partial: Partial<Tx> & Pick<Tx, "type" | "date">): Tx => ({ id: Math.random().toString(), accountId: "a", instrumentId: "i", ...partial });
 const history: Tx[] = [
@@ -61,4 +61,13 @@ it("heldOn counts the shares on a day: buys less sales, splits applied, later tr
     { id: "5", type: "buy", date: "2026-01-02", accountId: "b", instrumentId: "x", quantity: 7, unitPrice: 5 },
   ];
   expect(heldOn(txs, "a", "x", "2026-04-01")).toBe(12); // (10 - 4) × 2; the May buy and account b don't count
+});
+
+it("a dividend paid after everything was sold counts the shares held before the sale", () => {
+  const txs: Tx[] = [
+    { id: "1", type: "buy", date: "2025-10-29", accountId: "a", instrumentId: "x", quantity: 2, unitPrice: 900 },
+    { id: "2", type: "sell", date: "2026-10-26", accountId: "a", instrumentId: "x", quantity: 2, unitPrice: 1200 },
+  ];
+  expect(sharesForDividend(txs, "a", "x", "2026-11-04")).toBe(2);
+  expect(sharesForDividend(txs, "a", "x", "2026-09-03")).toBe(2); // still held: the plain count
 });

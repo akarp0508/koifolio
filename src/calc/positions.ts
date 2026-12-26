@@ -144,6 +144,21 @@ export function heldOn(transactions: Tx[], accountId: string, instrumentId: stri
   return quantity;
 }
 
+/**
+ * The shares a dividend was paid on. It goes to whoever held them on the record date, a few days before it is paid,
+ * which isn't stored: so when everything was sold by the payment day, the last shares held before that count.
+ */
+export function sharesForDividend(transactions: Tx[], accountId: string, instrumentId: string, date: string): number {
+  const held = heldOn(transactions, accountId, instrumentId, date);
+  if (held > 1e-9) return held;
+  const lastSale = transactions
+    .filter((tx) => tx.accountId === accountId && tx.instrumentId === instrumentId && tx.type === "sell" && tx.date <= date)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!lastSale) return 0;
+  const dayBefore = new Date(Date.parse(lastSale.date) - 86400000).toISOString().slice(0, 10);
+  return heldOn(transactions, accountId, instrumentId, dayBefore);
+}
+
 export function cashBalances(transactions: Tx[]): Map<string, number> {
   const cash = new Map<string, number>();
   for (const tx of transactions) cash.set(tx.accountId, (cash.get(tx.accountId) ?? 0) + cashChange(tx));
