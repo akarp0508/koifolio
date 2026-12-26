@@ -1,8 +1,9 @@
-import { t } from "../i18n";
-import { Button, Heading, Table } from "koi-ui";
+import { t, locale } from "../i18n";
+import { Button, Chip, Field, FieldRow, Heading, Meter, Select, SortPicker, StatTile, StatTiles, Table, Toned, type Column, type Sort } from "koi-ui";
 import { useState } from "react";
-import { BOND_SERIES } from "../calc/bonds";
+import { BOND_SERIES, bondTerm, valueBond } from "../calc/bonds";
 import { RecordModal, useCollection } from "../data";
+import { money, percent, signed, toneOf } from "../format";
 
 type Editing = { id: string } | "new" | null;
 
@@ -12,21 +13,86 @@ export function Bonds() {
   const [editing, setEditing] = useState<Editing>(null);
   const edited = bonds.find((bond) => editing !== "new" && bond.id === editing?.id);
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
+  const currencyOf = new Map(accounts.map((account) => [account.id, account.currency]));
+  const [accountFilter, setAccountFilter] = useState("");
+  const [sort, setSort] = useState<Sort>();
+  const today = new Date().toISOString().slice(0, 10);
+
+  // Each bond with its value today and where it is in its term, flat so every column sorts.
+  const rows = bonds
+    .filter((bond) => !accountFilter || bond.accountId === accountFilter)
+    .map((bond) => {
+      const valuation = valueBond(bond, today);
+      const term = bondTerm(bond, today);
+      return { ...bond, ...term, value: valuation.value, cost: valuation.cost, interest: valuation.interest, redeemed: valuation.ifRedeemedToday, currency: currencyOf.get(bond.accountId) ?? "" };
+    })
+    .sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate));
+  type Row = (typeof rows)[number];
+  // Tiles add the amounts up only when every bond is in one currency; otherwise a sum means nothing.
+  const currencies = [...new Set(rows.map((row) => row.currency))];
+  const sum = (pick: (row: Row) => number) => rows.reduce((total, row) => total + pick(row), 0);
+
+  const amount = (row: Row, value: number) => `${money(value)} ${row.currency}`;
+  const interestOf = (row: Row) => (
+    <>
+      <Toned tone={toneOf(row.interest)}>{`${signed(row.interest)} ${row.currency}`}</Toned>
+      {row.cost ? <> <Chip tone={toneOf(row.interest)}>{percent(row.interest / row.cost)}</Chip></> : null}
+    </>
+  );
+  const rateText = (row: Row) => (row.rateNow === undefined ? "" : `${row.rateNow.toLocaleString(locale(), { minimumFractionDigits: 2 })}%`);
+  const termOf = (row: Row) => <>{row.matures} <Meter share={row.passed} text={percent(row.passed)} /></>;
+
+  const columns: Column<Row>[] = [
+    { key: "series", label: t("Series") },
+    { key: "accountId", label: t("Account"), render: (row) => accountNames.get(row.accountId) ?? "?" },
+    { key: "quantity", label: t("Quantity"), numeric: true },
+    { key: "purchaseDate", label: t("Bought") },
+    { key: "rateNow", label: t("Rate now"), numeric: true, render: rateText },
+    { key: "matures", label: t("Matures"), render: termOf },
+    { key: "value", label: t("Value"), numeric: true, render: (row) => amount(row, row.value) },
+    { key: "interest", label: t("Interest"), numeric: true, render: interestOf },
+    { key: "redeemed", label: t("If redeemed today"), numeric: true, render: (row) => amount(row, row.redeemed) },
+  ];
 
   return (
     <>
-      <Heading level={1} actions={<Button variant="primary" onClick={() => setEditing("new")}>{t("Add bonds")}</Button>}>{t("Bonds")}</Heading>
+      <Heading
+        level={1}
+        actions={<><SortPicker columns={columns} sort={sort} onChange={setSort} label={t("Sort by")} /><Button variant="primary" icon="+" onClick={() => setEditing("new")}>{t("Add bonds")}</Button></>}
+      >
+        {t("Bonds")}
+      </Heading>
+      <FieldRow>
+        <Field label={t("Account")}>
+          <Select value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}>
+            <option value="">{t("All|filter")}</option>
+            {accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+          </Select>
+        </Field>
+      </FieldRow>
+      {rows.length > 0 && currencies.length === 1 && (
+        <StatTiles>
+          <StatTile wide label={`${t("Value")} (${currencies[0]})`} value={money(sum((row) => row.value))} />
+          <StatTile label={t("Interest")} value={signed(sum((row) => row.interest))} tone={toneOf(sum((row) => row.interest))} />
+          <StatTile label={t("If redeemed today")} value={money(sum((row) => row.redeemed))} />
+        </StatTiles>
+      )}
       <Table
-        rows={bonds}
-        rowKey={(bond) => bond.id}
-        onRowClick={(bond) => setEditing({ id: bond.id })}
-        columns={[
-          { key: "series", label: t("Series") },
-          { key: "accountId", label: t("Account"), render: (bond) => accountNames.get(bond.accountId) ?? "?" },
-          { key: "quantity", label: t("Quantity"), numeric: true },
-          { key: "purchaseDate", label: t("Bought") },
-          { key: "rates", label: t("Yearly rates (%)") },
-        ]}
+        rows={rows}
+        rowKey={(row) => row.id}
+        onRowClick={(row) => setEditing({ id: row.id })}
+        columns={columns}
+        sort={sort}
+        onSortChange={setSort}
+        // On a phone: series and account with the value; quantity and purchase with the interest; this year's rate and the term.
+        narrow={(row) => ({
+          title: <>{row.series} · {accountNames.get(row.accountId) ?? "?"}</>,
+          value: amount(row, row.value),
+          subtitle: <>{row.quantity.toLocaleString(locale())} · {t("bought")} {row.purchaseDate}</>,
+          detail: interestOf(row),
+          note: row.rateNow === undefined ? "" : `${rateText(row)} ${t("now")}`,
+          noteDetail: termOf(row),
+        })}
       />
       {editing && (
         <RecordModal
