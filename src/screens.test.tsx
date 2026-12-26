@@ -169,6 +169,20 @@ describe("screens with a made-up portfolio", () => {
 
   });
 
+  it("Company shows the note as Markdown and edits it as plain text in a modal", async () => {
+    await data.documents("notes").create({ id: ids.koia, title: "KOIA", body: "## Plan\n\n- buy below **90**" });
+    await show(<Company id={ids.koia} />);
+    expect(document.querySelector(".koi-markdown h2")?.textContent).toBe("Plan");
+    expect(document.querySelector(".koi-markdown strong")?.textContent).toBe("90");
+    act(() => { fireEvent.click(screen.getAllByRole("button", { name: "Edit" }).at(-1)!); }); // the note's Edit, after the company's
+    const box = screen.getByLabelText("Note (Markdown)") as HTMLTextAreaElement;
+    expect(box.value).toBe("## Plan\n\n- buy below **90**");
+    act(() => { fireEvent.change(box, { target: { value: "Sold **all**." } }); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
+    for (let round = 0; round < 5; round++) await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(document.querySelector(".koi-markdown")?.textContent).toBe("Sold all.");
+  });
+
   it("Tax gives 19% of the year's realized gain", async () => {
     await show(<pages.Tax />);
     choose("Year", "2024");

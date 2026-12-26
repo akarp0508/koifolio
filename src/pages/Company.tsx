@@ -11,7 +11,7 @@ import { useCloses } from "../prices/HistoryUpdates";
 import { isStalePrice, priceAge, RiskLevel } from "../portfolio/display";
 import { parseTags } from "../portfolio/tags";
 import { InstrumentModal } from "./Instruments";
-import { NoteEditor } from "./NoteEditor";
+import { NoteCard } from "./NoteCard";
 import { TransactionModal, useTransactionList } from "./TransactionList";
 
 // How far back the price chart looks, in days; "all" is the whole stored history.
@@ -156,9 +156,7 @@ export function Company({ id }: { id: string }) {
           </Stack>
         </Card>
       )}
-      <Card title={t("Note")}>
-        <NoteEditor instrumentId={id} title={instrument.ticker} />
-      </Card>
+      <NoteCard instrumentId={id} title={instrument.ticker} />
       <Card
         title={t("Trades")}
         actions={<><SortPicker columns={tradeList.columns} sort={tradesSort} onChange={setTradesSort} label={t("Sort by")} /><Button variant="primary" icon="+" onClick={() => setAddingTrade(true)}>{t("Add transaction")}</Button></>}
