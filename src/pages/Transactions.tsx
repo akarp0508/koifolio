@@ -117,9 +117,9 @@ export function Transactions() {
         columns={columns}
         sort={sort}
         onSortChange={setSort}
-        // On a phone: type and instrument (or account), the cash it moved; then date and account, and the trade.
+        // On a phone: instrument and type, the cash it moved; then date and account, and the trade.
         narrow={(tx) => ({
-          title: <>{typeOf(tx)} {instrumentOf(tx)}</>,
+          title: <>{instrumentOf(tx)} {typeOf(tx)}</>,
           value: cashOf(tx),
           subtitle: <>{tx.date} · {accountNames.get(tx.accountId) ?? "?"}</>,
           detail: detailOf(tx),
