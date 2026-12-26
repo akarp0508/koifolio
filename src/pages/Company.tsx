@@ -37,15 +37,17 @@ export function Company({ id }: { id: string }) {
   const { value: settings } = useSingle("settings");
   const { rates, toBase, baseCurrency } = useFx();
   const closes = useCloses();
-  const [accountId, setAccountId] = useState(""); // "" = all accounts
+  const [chosenAccount, setAccountId] = useState(""); // "" = all accounts
   const [editing, setEditing] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [pricing, setPricing] = useState(false);
   const { update: updatePrice, create: createPrice } = useCollection("prices");
 
   const instrument = instruments.find((candidate) => candidate.id === id);
-  const trades = allTransactions.filter((transaction) => transaction.instrumentId === id && (!accountId || transaction.accountId === accountId));
   const heldIn = accounts.filter((account) => allTransactions.some((transaction) => transaction.instrumentId === id && transaction.accountId === account.id));
+  // Held in one account only: that account is the page's only tab, so "all accounts" would say the same.
+  const accountId = heldIn.length === 1 ? heldIn[0].id : chosenAccount;
+  const trades = allTransactions.filter((transaction) => transaction.instrumentId === id && (!accountId || transaction.accountId === accountId));
   const converted = useMemo(
     () => convertTransactions(trades, rates, new Map(accounts.map((account) => [account.id, account.currency])), baseCurrency, settings.costFxRule),
     [trades, rates, accounts, baseCurrency, settings.costFxRule],
@@ -64,10 +66,7 @@ export function Company({ id }: { id: string }) {
   const gain = portfolio.gain;
   const days = closes.get(id) ?? [];
   const values = valueHistory(trades, days);
-  // The plan's account: the page's tab when one is chosen, else the plan card's own tab (first account by default).
-  const [planTab, setPlanTab] = useState<string>();
-  const planAccountId = accountId || (heldIn.some((account) => account.id === planTab) ? planTab! : heldIn[0]?.id ?? "");
-  const plan = plans.find((candidate) => candidate.instrumentId === id && candidate.accountId === planAccountId);
+  const plan = plans.find((candidate) => candidate.instrumentId === id && candidate.accountId === accountId);
   const price = prices.find((candidate) => candidate.instrumentId === id);
   const priceCurrency = price?.currency ?? instrument?.currency ?? "";
   const avgPaid = avgBuyPrice(trades);
@@ -105,7 +104,7 @@ export function Company({ id }: { id: string }) {
         label={t("Account")}
         value={accountId}
         onChange={setAccountId}
-        tabs={[{ id: "", label: t("All accounts"), content: null }, ...heldIn.map((account) => ({ id: account.id, label: account.name, content: null }))]}
+        tabs={[...(heldIn.length > 1 ? [{ id: "", label: t("All accounts"), content: null }] : []), ...heldIn.map((account) => ({ id: account.id, label: account.name, content: null }))]}
       />
       <StatTiles>
         <StatTile wide label={`${t("Value")} (${baseCurrency})`} value={money(value)} change={`${quantity.toLocaleString(locale())} ${t("held")}`} changeTone="neutral" />
@@ -141,13 +140,9 @@ export function Company({ id }: { id: string }) {
           format={money}
         />
       </Card>
-      <Card
-        title={t("Plan")}
-        actions={!accountId && heldIn.length > 1 && (
-          <Tabs label={t("Plan for account")} value={planAccountId} onChange={setPlanTab} tabs={heldIn.map((account) => ({ id: account.id, label: account.name, content: null }))} />
-        )}
-      >
-        {planAccountId ? (
+      {/* A plan belongs to one account, so it shows only on an account's tab. */}
+      {accountId && (
+        <Card title={t("Plan")}>
           <Stack gap={2}>
             <p>{plan?.plan || t("No plan yet.")}</p>
             <p>
@@ -159,10 +154,8 @@ export function Company({ id }: { id: string }) {
             </p>
             <div><Button onClick={() => setPlanning(true)}>{t("Edit plan")}</Button></div>
           </Stack>
-        ) : (
-          <p>{t("No account holds it yet.")}</p>
-        )}
-      </Card>
+        </Card>
+      )}
       <Card title={t("Note")}>
         <NoteEditor instrumentId={id} title={instrument.ticker} />
       </Card>
@@ -198,12 +191,12 @@ export function Company({ id }: { id: string }) {
         />
       )}
       {editing && <InstrumentModal record={instrument} onClose={() => setEditing(false)} />}
-      {planning && planAccountId && (
+      {planning && accountId && (
         <RecordModal
           collection="plans"
           title={`${t("Plan")}: ${instrument.ticker}`}
           record={plan}
-          initial={{ accountId: planAccountId, instrumentId: id }}
+          initial={{ accountId, instrumentId: id }}
           fields={{
             accountId: { hidden: true },
             instrumentId: { hidden: true },

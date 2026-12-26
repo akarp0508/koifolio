@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Renders every screen with a made-up portfolio and fake answers from the price and rate servers,
 // to check the screens show the numbers the calculations give. No real data, no network.
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { testApp, type TestApp } from "koi-core/testing";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -154,18 +154,18 @@ describe("screens with a made-up portfolio", () => {
     expect(document.body.textContent).not.toContain("Cash"); // cash has no tag
   });
 
-  it("Company shows the holding, its weight in the whole portfolio and its trades", async () => {
+  it("Company shows the holding, its weight, its only account and its trades", async () => {
     const text = await show(<Company id={ids.koia} />);
     expect(text).toContain("Value (PLN)4,800.0040 held");
     expect(text).toContain("Unrealized gain+796.0019.9%");
     expect(text).toContain("Avg cost100.00 PLN"); // bought at 100, part sold: the rest still cost 100 each
     expect(text).toContain("+1,098.00 PLN"); // the sale, in the Transactions look
     expect(document.querySelectorAll(".koi-candle-up, .koi-candle-down").length).toBeGreaterThan(1);
-    expect(text).toContain("Weight in invested48.1%"); // 4,800 of 9,974.10
+    expect(text).toContain("Weight in invested80.3%"); // held in Main only, so its share of Main: 4,800 of 5,974.10
     expect(text).not.toContain("undefined");
-    expect(text).toContain("No plan yet."); // on "All accounts" the plan card shows its account's plan
-    act(() => { fireEvent.click(screen.getByRole("tab", { name: "Main" })); });
-    expect(document.body.textContent).toContain("No plan yet."); // a plan belongs to one account
+    // Held in one account only: its tab is the only one, so the plan (one account's) shows right away.
+    expect(within(screen.getByRole("tablist", { name: "Account" })).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Main"]);
+    expect(text).toContain("No plan yet.");
 
   });
 

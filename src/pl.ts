@@ -66,8 +66,6 @@ export const pl: Record<string, string> = {
   "By sector": "Wg sektora",
   "By tax rate (accounts with the same rate add up)": "Wg stawki podatku (konta z tą samą stawką sumują się)",
   Cash: "Gotówka",
-  "Plan for account": "Plan dla konta",
-  "No account holds it yet.": "Żadne konto jeszcze go nie ma.",
   "Company not found": "Nie znaleziono spółki",
   "Company's risk": "Ryzyko spółki",
   "company's": "spółki",
