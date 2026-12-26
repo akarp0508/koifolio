@@ -87,7 +87,12 @@ export function useTransactionList(transactions: TransactionRecord[]) {
   return { rows, columns, narrow };
 }
 
-/** Adds or edits a transaction; `initial` pre-fills a new one (e.g. the company page's instrument). */
+type TxType = Tx["type"];
+const TRADES: TxType[] = ["buy", "sell"];
+const WITH_INSTRUMENT: TxType[] = ["buy", "sell", "dividend", "split"];
+const WITH_AMOUNT: TxType[] = ["dividend", "deposit", "withdrawal", "fee", "opening"];
+
+/** Adds or edits a transaction; `initial` pre-fills a new one (e.g. the company page's instrument). The fields follow the type. */
 export function TransactionModal({ record, initial, onClose }: { record?: TransactionRecord; initial?: Partial<TransactionRecord>; onClose: () => void }) {
   const { records: accounts } = useCollection("accounts");
   const { records: instruments } = useCollection("instruments");
@@ -97,17 +102,21 @@ export function TransactionModal({ record, initial, onClose }: { record?: Transa
       title={record ? t("Edit transaction") : t("New transaction")}
       record={record}
       initial={{ date: new Date().toISOString().slice(0, 10), type: "buy", ...initial }}
-      fields={{
-        type: { label: t("Type") },
-        date: { label: t("Date (YYYY-MM-DD)") },
-        accountId: { label: t("Account"), options: accounts.map((account) => ({ value: account.id, label: account.name })) },
-        instrumentId: { label: t("Instrument (buy, sell, dividend, split)"), options: instruments.map((instrument) => ({ value: instrument.id, label: instrument.ticker })) },
-        quantity: { label: t("Quantity (buy, sell)") },
-        unitPrice: { label: t("Unit price (buy, sell)") },
-        fee: { label: t("Fee (buy, sell)") },
-        amount: { label: t("Amount (dividend gross, deposit, withdrawal, fee, opening balance)") },
-        taxWithheld: { label: t("Tax withheld (dividend)") },
-        ratio: { label: t("Split ratio (shares after per share before, e.g. 10 for 1:10)") },
+      // Each type shows only the fields it uses (see transactionSchema); the others are not saved.
+      fields={({ type }) => {
+        const is = (types: TxType[]) => !!type && types.includes(type);
+        return {
+          type: { label: t("Type"), options: TYPES.map((value) => ({ value, label: t(value) })) },
+          date: { label: t("Date (YYYY-MM-DD)") },
+          accountId: { label: t("Account"), options: accounts.map((account) => ({ value: account.id, label: account.name })) },
+          instrumentId: { label: t("Instrument"), unused: !is(WITH_INSTRUMENT), options: [...instruments].sort((a, b) => a.ticker.localeCompare(b.ticker)).map((instrument) => ({ value: instrument.id, label: instrument.ticker })) },
+          quantity: { label: t("Quantity"), unused: !is(TRADES) },
+          unitPrice: { label: t("Unit price"), unused: !is(TRADES) },
+          fee: { label: t("Fee"), unused: !is(TRADES) },
+          amount: { label: type === "dividend" ? t("Gross dividend") : t("Amount"), unused: !is(WITH_AMOUNT) },
+          taxWithheld: { label: t("Tax withheld"), unused: type !== "dividend" },
+          ratio: { label: t("Split ratio (shares after per share before, e.g. 10 for 1:10)"), unused: type !== "split" },
+        };
       }}
       onClose={onClose}
     />
