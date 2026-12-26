@@ -48,7 +48,7 @@ export function Bonds() {
     { key: "quantity", label: t("Quantity"), numeric: true },
     { key: "purchaseDate", label: t("Bought") },
     { key: "rateNow", label: t("Rate now"), numeric: true, render: rateText },
-    { key: "matures", label: t("Matures"), render: termOf },
+    { key: "matures", label: t("Matures"), numeric: true, render: termOf }, // right-aligned with its neighbours
     { key: "value", label: t("Value"), numeric: true, render: (row) => amount(row, row.value) },
     { key: "interest", label: t("Interest"), numeric: true, render: interestOf },
     { key: "redeemed", label: t("If redeemed today"), numeric: true, render: (row) => amount(row, row.redeemed) },
