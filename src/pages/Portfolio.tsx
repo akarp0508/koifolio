@@ -1,7 +1,7 @@
 import { t, locale } from "../i18n";
 import { Bars, Button, Card, Chip, Field, FieldRow, Heading, Level, LineChart, Meter, ResizableRow, Select, SortPicker, Stack, StatTile, StatTiles, Table, Toned, type Column, type Sort } from "koi-ui";
 import { useMemo, useState, type ReactNode } from "react";
-import { convertTransactions } from "../calc/fx";
+import { convert, convertTransactions } from "../calc/fx";
 import { computePositions } from "../calc/positions";
 import { changeOver, PERIODS, valueOverTime } from "../calc/portfolioHistory";
 import { RecordModal, useCollection, useSingle } from "../data";
@@ -151,13 +151,19 @@ export function Portfolio() {
       </>
     );
   };
-  // Average cost (in the account's currency) → today's price (in the price's currency), e.g. "1512,53 PLN → 466,63 USD".
+  // Everything about a holding is shown in its account's currency. The average cost already is (what was paid, at the
+  // rates of the purchase days); today's price and value are converted at today's rate.
   const currencyOf = new Map(allAccounts.map((account) => [account.id, account.currency]));
+  const accountCurrency = (row: HoldingRow) => currencyOf.get(row.accountId) ?? baseCurrency;
+  const inAccount = (row: HoldingRow, amount: number) => (row.price ? convert(rates, amount, row.price.currency, accountCurrency(row)) : undefined);
+  const priceNow = (row: HoldingRow) => (row.price ? inAccount(row, row.price.price) : undefined);
+  const valueNow = (row: HoldingRow) => (row.value === undefined ? undefined : inAccount(row, row.value));
+  const inAccountText = (row: HoldingRow, amount: number | undefined) => (amount === undefined ? t("no exchange rate yet") : `${money(amount)} ${accountCurrency(row)}`);
   const pricesOf = (row: HoldingRow) => {
-    const paid = `${money(row.avgCost)} ${currencyOf.get(row.accountId) ?? baseCurrency}`;
-    if (!row.price) return paid;
+    const paid = money(row.avgCost);
+    if (!row.price) return `${paid} ${accountCurrency(row)}`;
     // The arrow glyph sits low next to digits in most phone fonts; lift it to the digits' middle.
-    return <>{paid} <span aria-hidden="true" style={{ position: "relative", top: "-0.15em" }}>→</span> {`${money(row.price.price)} ${row.price.currency}`}</>;
+    return <>{paid} <span aria-hidden="true" style={{ position: "relative", top: "-0.15em" }}>→</span> {inAccountText(row, priceNow(row))}</>;
   };
   const weightOf = (row: HoldingRow) => (row.weight ? <Meter share={row.weight} text={percent(row.weight)} /> : "");
 
@@ -165,15 +171,15 @@ export function Portfolio() {
     { key: "ticker", label: t("Ticker"), render: (row) => <>{riskOf(row)} {row.ticker} {row.oversold && <Chip tone="loss">{t("oversold")}</Chip>}</> },
     { key: "account", label: t("Account") },
     { key: "quantity", label: t("Quantity"), numeric: true, render: (row) => row.quantity.toLocaleString(locale()) },
-    { key: "avgCost", label: t("Avg cost"), numeric: true, render: (row) => money(row.avgCost) },
+    { key: "avgCost", label: t("Avg cost"), numeric: true, render: (row) => `${money(row.avgCost)} ${accountCurrency(row)}` },
     {
       key: "price",
       label: t("Price"),
       numeric: true,
-      render: (row) => (row.price ? <>{`${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}`} {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>),
+      render: (row) => (row.price ? <>{`${inAccountText(row, priceNow(row))} · ${age(row.price.fetchedAt)}`} {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>),
     },
-    // Sorted by the value in the base currency, so shares priced in different currencies compare; shown in the price's own currency.
-    { key: "valueBase", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : `${money(row.value)} ${row.price?.currency ?? ""}`) },
+    // Sorted by the value in the base currency, so holdings in different currencies compare; shown in the account's currency.
+    { key: "valueBase", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : inAccountText(row, valueNow(row))) },
     // Value and cost can be in different currencies (a USD share bought from a PLN account), so the gain is shown in the base currency.
     { key: "gainBase", label: t("Gain"), numeric: true, render: gainOf },
     { key: "weight", label: t("Weight"), numeric: true, render: weightOf },

@@ -4,6 +4,7 @@ export const pl: Record<string, string> = {
   currency: "waluta",
   "Sort by": "Sortuj według",
   "redeemed today": "wykup dziś",
+  "no exchange rate yet": "brak kursu",
   stale: "nieaktualna",
   "no price": "brak ceny",
   oversold: "sprzedano za dużo",
