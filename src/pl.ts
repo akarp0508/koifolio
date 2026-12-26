@@ -7,6 +7,8 @@ export const pl: Record<string, string> = {
   "no exchange rate yet": "brak kursu",
   "All types": "Wszystkie typy",
   Search: "Szukaj",
+  realized: "zrealizowany",
+  "if sold today": "przy sprzedaży dziś",
   Cancel: "Anuluj",
   Save: "Zapisz",
   "No note yet.": "Brak notatki.",
