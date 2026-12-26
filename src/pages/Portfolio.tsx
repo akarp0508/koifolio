@@ -149,6 +149,12 @@ export function Portfolio() {
       </>
     );
   };
+  // Average cost (in the account's currency) → today's price (in the price's currency), e.g. "1512,53 PLN → 466,63 USD".
+  const currencyOf = new Map(allAccounts.map((account) => [account.id, account.currency]));
+  const pricesOf = (row: HoldingRow) => {
+    const paid = `${money(row.avgCost)} ${currencyOf.get(row.accountId) ?? baseCurrency}`;
+    return row.price ? `${paid} → ${money(row.price.price)} ${row.price.currency}` : paid;
+  };
   const weightOf = (row: HoldingRow) => (row.weight ? <Meter share={row.weight} text={percent(row.weight)} /> : "");
 
   const holdingsTable = (
@@ -156,12 +162,14 @@ export function Portfolio() {
       rows={rows}
       rowKey={(row) => row.key}
       onRowClick={(row) => { location.hash = `company/${row.instrumentId}`; }}
-      // On a phone: two lines per holding; price, average cost and the plan are on the company page.
+      // On a phone: three short lines per holding; the plan is on the company page.
       narrow={(row) => ({
         title: <>{riskOf(row)} {row.ticker} {warnings(row)}</>,
-        subtitle: <>{row.quantity.toLocaleString(locale())} · {row.account} · {weightOf(row)}</>,
+        subtitle: <>{row.quantity.toLocaleString(locale())} · {row.account}</>,
         value: row.valueBase === undefined ? "" : `${money(row.valueBase)} ${baseCurrency}`,
         detail: gainOf(row),
+        note: weightOf(row),
+        noteDetail: pricesOf(row),
       })}
       columns={[
         { key: "ticker", label: t("Ticker"), render: (row) => <>{riskOf(row)} {row.ticker} {row.oversold && <Chip tone="loss">{t("oversold")}</Chip>}</> },
