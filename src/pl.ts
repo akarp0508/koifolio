@@ -2,6 +2,9 @@
 export const pl: Record<string, string> = {
   Portfolio: "Portfel",
   currency: "waluta",
+  stale: "nieaktualna",
+  "no price": "brak ceny",
+  oversold: "sprzedano za dużo",
   Realized: "Zrealizowany",
   "Dividends (net)": "Dywidendy (netto)",
   withheld: "pobrany podatek",

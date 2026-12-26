@@ -1,5 +1,5 @@
 import { t, locale } from "../i18n";
-import { Bars, Button, Card, Chip, Field, FieldRow, Heading, LineChart, ResizableRow, Select, Stack, StatTile, StatTiles, Table } from "koi-ui";
+import { Bars, Button, Card, Chip, Field, FieldRow, Heading, LineChart, Meter, ResizableRow, Select, Stack, StatTile, StatTiles, Table, Toned } from "koi-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { convertTransactions } from "../calc/fx";
 import { computePositions } from "../calc/positions";
@@ -45,6 +45,9 @@ function useLayout() {
     setHeight: (row: string) => (height: number | undefined) => change((current) => ({ ...current, heights: { ...current.heights, [row]: height } })),
   };
 }
+
+// Risk as a traffic light: low is the gain colour, high the loss colour.
+const RISK_TONE = { low: "gain", medium: "warning", high: "loss" } as const;
 
 function age(fetchedAt: string) {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(fetchedAt)) / 60000));
@@ -117,7 +120,7 @@ export function Portfolio() {
   );
 
   const tone = gain >= 0 ? "gain" : "loss";
-  const toneOf = (value: number) => (value >= 0 ? "gain" : "loss");
+  const toneOf = (value: number): "gain" | "loss" => (value >= 0 ? "gain" : "loss");
   const days = RANGES.find((entry) => entry.label === range)?.days ?? Infinity;
   const latest = history[history.length - 1]?.date;
   const from = latest && days !== Infinity ? new Date(Date.parse(latest) - days * 86400000).toISOString().slice(0, 10) : "";
@@ -131,7 +134,16 @@ export function Portfolio() {
       rowKey={(row) => row.key}
       onRowClick={(row) => { location.hash = `company/${row.instrumentId}`; }}
       columns={[
-        { key: "ticker", label: t("Ticker"), render: (row) => (row.oversold ? `${row.ticker} (oversold)` : row.ticker) },
+        {
+          key: "ticker",
+          label: t("Ticker"),
+          render: (row) => (
+            <>
+              {row.ticker} <Chip tone={RISK_TONE[row.risk]}>{t(row.risk)}</Chip>
+              {row.oversold && <> <Chip tone="loss">{t("oversold")}</Chip></>}
+            </>
+          ),
+        },
         { key: "account", label: t("Account") },
         { key: "quantity", label: t("Quantity"), numeric: true, render: (row) => row.quantity.toLocaleString(locale()) },
         { key: "avgCost", label: t("Avg cost"), numeric: true, render: (row) => money(row.avgCost) },
@@ -139,12 +151,30 @@ export function Portfolio() {
           key: "price",
           label: t("Price"),
           numeric: true,
-          render: (row) => (row.price ? `${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}${row.price.source !== "manual" && Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS ? " (stale)" : ""}` : "no price"),
+          render: (row) => {
+            if (!row.price) return <Chip tone="warning">{t("no price")}</Chip>;
+            const stale = row.price.source !== "manual" && Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS;
+            return <>{`${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}`}{stale && <> <Chip tone="warning">{t("stale")}</Chip></>}</>;
+          },
         },
         { key: "value", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : `${money(row.value)} ${row.price?.currency ?? ""}`) },
         // Value and cost can be in different currencies (a USD share bought from a PLN account), so the gain is shown in the base currency.
-        { key: "gainBase", label: t("Gain"), numeric: true, render: (row) => (row.gainBase === undefined ? "" : `${signed(row.gainBase)} ${baseCurrency}`) },
-        { key: "weight", label: t("Weight"), numeric: true, render: (row) => (row.weight ? percent(row.weight) : "") },
+        {
+          key: "gainBase",
+          label: t("Gain"),
+          numeric: true,
+          render: (row) => {
+            if (row.gainBase === undefined) return "";
+            const tone = toneOf(row.gainBase);
+            return (
+              <>
+                <Toned tone={tone}>{`${signed(row.gainBase)} ${baseCurrency}`}</Toned>
+                {row.costBase ? <> <Chip tone={tone}>{percent(row.gainBase / row.costBase)}</Chip></> : null}
+              </>
+            );
+          },
+        },
+        { key: "weight", label: t("Weight"), numeric: true, render: (row) => (row.weight ? <Meter share={row.weight} text={percent(row.weight)} /> : "") },
         {
           key: "key",
           label: "",
