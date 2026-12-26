@@ -1,5 +1,5 @@
 import { t, locale } from "../i18n";
-import { Bars, Button, Card, Chip, Field, FieldRow, Heading, LineChart, Meter, ResizableRow, Select, Stack, StatTile, StatTiles, Table, Toned } from "koi-ui";
+import { Bars, Button, Card, Chip, Field, FieldRow, Heading, Level, LineChart, Meter, ResizableRow, Select, Stack, StatTile, StatTiles, Table, Toned } from "koi-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { convertTransactions } from "../calc/fx";
 import { computePositions } from "../calc/positions";
@@ -46,8 +46,8 @@ function useLayout() {
   };
 }
 
-// Risk as a traffic light: low is the gain colour, high the loss colour.
-const RISK_TONE = { low: "gain", medium: "warning", high: "loss" } as const;
+// Risk as signal bars: one bar in the gain colour for low, three in the loss colour for high.
+const RISK_LEVEL = { low: { level: 1, tone: "gain" }, medium: { level: 2, tone: "warning" }, high: { level: 3, tone: "loss" } } as const;
 
 function age(fetchedAt: string) {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(fetchedAt)) / 60000));
@@ -128,22 +128,43 @@ export function Portfolio() {
   // With a tag chosen there is no cash, so neither total nor paid in means anything: the chart shows the holdings alone.
   const chartValue = (point: (typeof history)[number]) => (tag ? point.holdings : point.total);
 
+  // Pieces shared by the table (desktop) and the two-line list (phone).
+  type HoldingRow = (typeof rows)[number];
+  const riskOf = (row: HoldingRow) => <Level {...RISK_LEVEL[row.risk]} label={`${t("Risk")}: ${t(row.risk)}`} />;
+  const isStale = (row: HoldingRow) => !!row.price && row.price.source !== "manual" && Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS;
+  const warnings = (row: HoldingRow) => (
+    <>
+      {!row.price && <Chip tone="warning">{t("no price")}</Chip>}
+      {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}
+      {row.oversold && <Chip tone="loss">{t("oversold")}</Chip>}
+    </>
+  );
+  const gainOf = (row: HoldingRow) => {
+    if (row.gainBase === undefined) return "";
+    const tone = toneOf(row.gainBase);
+    return (
+      <>
+        <Toned tone={tone}>{`${signed(row.gainBase)} ${baseCurrency}`}</Toned>
+        {row.costBase ? <> <Chip tone={tone}>{percent(row.gainBase / row.costBase)}</Chip></> : null}
+      </>
+    );
+  };
+  const weightOf = (row: HoldingRow) => (row.weight ? <Meter share={row.weight} text={percent(row.weight)} /> : "");
+
   const holdingsTable = (
     <Table
       rows={rows}
       rowKey={(row) => row.key}
       onRowClick={(row) => { location.hash = `company/${row.instrumentId}`; }}
+      // On a phone: two lines per holding; price, average cost and the plan are on the company page.
+      narrow={(row) => ({
+        title: <>{riskOf(row)} {row.ticker} {warnings(row)}</>,
+        subtitle: <>{row.quantity.toLocaleString(locale())} · {row.account} · {weightOf(row)}</>,
+        value: row.valueBase === undefined ? "" : `${money(row.valueBase)} ${baseCurrency}`,
+        detail: gainOf(row),
+      })}
       columns={[
-        {
-          key: "ticker",
-          label: t("Ticker"),
-          render: (row) => (
-            <>
-              {row.ticker} <Chip tone={RISK_TONE[row.risk]}>{t(row.risk)}</Chip>
-              {row.oversold && <> <Chip tone="loss">{t("oversold")}</Chip></>}
-            </>
-          ),
-        },
+        { key: "ticker", label: t("Ticker"), render: (row) => <>{riskOf(row)} {row.ticker} {row.oversold && <Chip tone="loss">{t("oversold")}</Chip>}</> },
         { key: "account", label: t("Account") },
         { key: "quantity", label: t("Quantity"), numeric: true, render: (row) => row.quantity.toLocaleString(locale()) },
         { key: "avgCost", label: t("Avg cost"), numeric: true, render: (row) => money(row.avgCost) },
@@ -151,30 +172,12 @@ export function Portfolio() {
           key: "price",
           label: t("Price"),
           numeric: true,
-          render: (row) => {
-            if (!row.price) return <Chip tone="warning">{t("no price")}</Chip>;
-            const stale = row.price.source !== "manual" && Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS;
-            return <>{`${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}`}{stale && <> <Chip tone="warning">{t("stale")}</Chip></>}</>;
-          },
+          render: (row) => (row.price ? <>{`${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}`} {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>),
         },
         { key: "value", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : `${money(row.value)} ${row.price?.currency ?? ""}`) },
         // Value and cost can be in different currencies (a USD share bought from a PLN account), so the gain is shown in the base currency.
-        {
-          key: "gainBase",
-          label: t("Gain"),
-          numeric: true,
-          render: (row) => {
-            if (row.gainBase === undefined) return "";
-            const tone = toneOf(row.gainBase);
-            return (
-              <>
-                <Toned tone={tone}>{`${signed(row.gainBase)} ${baseCurrency}`}</Toned>
-                {row.costBase ? <> <Chip tone={tone}>{percent(row.gainBase / row.costBase)}</Chip></> : null}
-              </>
-            );
-          },
-        },
-        { key: "weight", label: t("Weight"), numeric: true, render: (row) => (row.weight ? <Meter share={row.weight} text={percent(row.weight)} /> : "") },
+        { key: "gainBase", label: t("Gain"), numeric: true, render: gainOf },
+        { key: "weight", label: t("Weight"), numeric: true, render: weightOf },
         {
           key: "key",
           label: "",

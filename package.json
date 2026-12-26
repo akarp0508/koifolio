@@ -18,7 +18,7 @@
     "@tauri-apps/plugin-fs": "^2",
     "@tauri-apps/plugin-os": "^2",
     "koi-core": "github:akarp0508/koi-core",
-    "koi-ui": "github:akarp0508/koi-ui",
+    "koi-ui": "github:akarp0508/koi-ui#phone-list",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tauri-plugin-android-fs-api": "31.0.1",
