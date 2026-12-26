@@ -80,7 +80,6 @@ export const pl: Record<string, string> = {
   "Dividends received (net)": "Otrzymane dywidendy (netto)",
   "Early redemption fee per bond (TOS: 1.00 from Sep 2024, 0.70 before)": "Opłata za wcześniejszy wykup za obligację (TOS: 1,00 od wrz. 2024, wcześniej 0,70)",
   Edit: "Edytuj",
-  "Edit plan": "Edytuj plan",
   "Edit account": "Edytuj konto",
   "New account": "Nowe konto",
   "Edit bonds": "Edytuj obligacje",

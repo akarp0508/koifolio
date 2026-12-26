@@ -13,6 +13,7 @@ import { isStalePrice, priceAge, RiskLevel } from "../portfolio/display";
 import { useCloses } from "../prices/HistoryUpdates";
 import { usePriceUpdates } from "../prices/PriceUpdates";
 import { useRuleResults } from "../portfolio/useRuleResults";
+import { useLayout } from "../portfolio/layout";
 import { useTaxEstimate } from "../portfolio/useTaxEstimate";
 
 
@@ -24,26 +25,6 @@ const RANGES = [
   { label: "1Y", days: 365 },
   { label: "All", days: Infinity },
 ] as const;
-
-// The layout is kept per device, like the window size: another screen may want another one.
-// `split` is the chart's share of the top row; `heights` are row heights in pixels (absent = the default).
-type Layout = { split?: number; heights: Record<string, number | undefined> };
-const LAYOUT_KEY = "koifolio.dashboard.layout";
-function useLayout() {
-  const [layout, setLayout] = useState<Layout>(() => {
-    try { return { heights: {}, ...JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}") }; } catch { return { heights: {} }; }
-  });
-  const change = (update: (current: Layout) => Layout) => setLayout((current) => {
-    const next = update(current);
-    localStorage.setItem(LAYOUT_KEY, JSON.stringify(next));
-    return next;
-  });
-  return {
-    layout,
-    setSplit: (split: number | undefined) => change((current) => ({ ...current, split })),
-    setHeight: (row: string) => (height: number | undefined) => change((current) => ({ ...current, heights: { ...current.heights, [row]: height } })),
-  };
-}
 
 export function Portfolio() {
   const { records: allTransactions } = useCollection("transactions");
@@ -61,7 +42,7 @@ export function Portfolio() {
   const [tag, setTag] = useState(""); // "" = every tag
   const [planning, setPlanning] = useState<{ accountId: string; instrumentId: string; ticker: string } | null>(null);
   const [range, setRange] = useState<(typeof RANGES)[number]["label"]>("1Y");
-  const { layout, setSplit, setHeight } = useLayout();
+  const { layout, setSplit, setHeight } = useLayout("koifolio.dashboard.layout");
   const [holdingsSort, setHoldingsSort] = useState<Sort>();
   const [bondsSort, setBondsSort] = useState<Sort>();
   const year = new Date().getFullYear();

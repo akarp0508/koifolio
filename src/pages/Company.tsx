@@ -1,6 +1,6 @@
 import { t, locale } from "../i18n";
 import { money, percent, signed, toneOf } from "../format";
-import { Button, CandleChart, Card, Chip, Heading, LineChart, SortPicker, Stack, StatTile, StatTiles, Table, Tabs, type Sort } from "koi-ui";
+import { Button, CandleChart, Card, Chip, Heading, LineChart, ResizableRow, SortPicker, Stack, StatTile, StatTiles, Table, Tabs, type Sort } from "koi-ui";
 import { useMemo, useState } from "react";
 import { convertTransactions } from "../calc/fx";
 import { avgBuyPrice, valueHistory } from "../calc/positions";
@@ -9,6 +9,7 @@ import { useFx } from "../fx/FxRates";
 import { buildPortfolio } from "../portfolio/rows";
 import { useCloses } from "../prices/HistoryUpdates";
 import { isStalePrice, priceAge, RiskLevel } from "../portfolio/display";
+import { useLayout } from "../portfolio/layout";
 import { parseTags } from "../portfolio/tags";
 import { InstrumentModal } from "./Instruments";
 import { NoteCard } from "./NoteCard";
@@ -76,6 +77,7 @@ export function Company({ id }: { id: string }) {
   const [editingTrade, setEditingTrade] = useState<string>();
   const [tradesSort, setTradesSort] = useState<Sort>();
   const tradeList = useTransactionList(trades);
+  const { layout, setHeight } = useLayout("koifolio.company.layout"); // one layout for every company page
 
   if (!instrument) return <Heading level={1}>{t("Company not found")}</Heading>;
   const cost = portfolio.cost;
@@ -118,31 +120,37 @@ export function Company({ id }: { id: string }) {
         <StatTile label={t("Unrealized gain")} value={signed(gain)} tone={toneOf(gain)} change={cost ? percent(gain / cost) : undefined} />
         {rows.length > 0 && whole.invested > 0 && <StatTile label={t("Weight in invested")} value={percent(value / whole.invested)} />}
       </StatTiles>
-      <Card
-        title={`${t("Price")} (${priceCurrency})`}
-        actions={<Tabs label={t("Range")} value={range} onChange={setRange} tabs={RANGES.map((choice) => ({ id: choice.id, label: choice.id === "all" ? t("All|range") : choice.id, content: null }))} />}
-      >
-        <CandleChart
-          label={`${t("Price")} ${instrument.ticker}`}
-          candles={shownDays}
-          format={money}
-          reference={avgPaid === undefined ? undefined : { value: avgPaid, name: t("Avg cost") }}
-          names={{ open: t("Open"), high: t("High"), low: t("Low"), close: t("Close") }}
-        />
-      </Card>
-      <Card title={`${t("Value over time")} (${priceCurrency})`}>
-        <LineChart
-          label={`${t("Value")} ${instrument.ticker}`}
-          tone={values.length > 0 && values[values.length - 1].value < values[values.length - 1].cost ? "loss" : "gain"}
-          points={values.map((point) => ({ x: point.date, y: point.value }))}
-          reference={values.map((point) => ({ x: point.date, y: point.cost }))}
-          names={{ line: t("Value"), reference: t("Cost"), difference: t("Gain") }}
-          format={money}
-        />
-      </Card>
+      <ResizableRow label={t("Price")} height={layout.heights.price ?? 320} onHeightChange={setHeight("price")} minHeight={220}>
+        <Card
+          title={`${t("Price")} (${priceCurrency})`}
+          actions={<Tabs label={t("Range")} value={range} onChange={setRange} tabs={RANGES.map((choice) => ({ id: choice.id, label: choice.id === "all" ? t("All|range") : choice.id, content: null }))} />}
+        >
+          <CandleChart
+            label={`${t("Price")} ${instrument.ticker}`}
+            candles={shownDays}
+            format={money}
+            reference={avgPaid === undefined ? undefined : { value: avgPaid, name: t("Avg cost") }}
+            names={{ open: t("Open"), high: t("High"), low: t("Low"), close: t("Close") }}
+            fill
+          />
+        </Card>
+      </ResizableRow>
+      <ResizableRow label={t("Value over time")} height={layout.heights.value ?? 320} onHeightChange={setHeight("value")} minHeight={220}>
+        <Card title={`${t("Value over time")} (${priceCurrency})`}>
+          <LineChart
+            label={`${t("Value")} ${instrument.ticker}`}
+            tone={values.length > 0 && values[values.length - 1].value < values[values.length - 1].cost ? "loss" : "gain"}
+            points={values.map((point) => ({ x: point.date, y: point.value }))}
+            reference={values.map((point) => ({ x: point.date, y: point.cost }))}
+            names={{ line: t("Value"), reference: t("Cost"), difference: t("Gain") }}
+            format={money}
+            fill
+          />
+        </Card>
+      </ResizableRow>
       {/* A plan belongs to one account, so it shows only on an account's tab. */}
       {accountId && (
-        <Card title={t("Plan")}>
+        <Card title={t("Plan")} actions={<Button icon="✎" onClick={() => setPlanning(true)}>{t("Edit")}</Button>}>
           <Stack gap={2}>
             <p>{plan?.plan || t("No plan yet.")}</p>
             <p>
@@ -152,7 +160,6 @@ export function Company({ id }: { id: string }) {
               {" · "}
               {t("Risk here")} {plan?.risk ? t(plan.risk) : t("company's")}
             </p>
-            <div><Button onClick={() => setPlanning(true)}>{t("Edit plan")}</Button></div>
           </Stack>
         </Card>
       )}
