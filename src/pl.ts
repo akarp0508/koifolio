@@ -2,6 +2,7 @@
 export const pl: Record<string, string> = {
   Portfolio: "Portfel",
   currency: "waluta",
+  "Sort by": "Sortuj według",
   stale: "nieaktualna",
   "no price": "brak ceny",
   oversold: "sprzedano za dużo",

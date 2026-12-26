@@ -153,7 +153,9 @@ export function Portfolio() {
   const currencyOf = new Map(allAccounts.map((account) => [account.id, account.currency]));
   const pricesOf = (row: HoldingRow) => {
     const paid = `${money(row.avgCost)} ${currencyOf.get(row.accountId) ?? baseCurrency}`;
-    return row.price ? `${paid} → ${money(row.price.price)} ${row.price.currency}` : paid;
+    if (!row.price) return paid;
+    // The arrow glyph sits low next to digits in most phone fonts; lift it to the digits' middle.
+    return <>{paid} <span aria-hidden="true" style={{ position: "relative", top: "-0.1em" }}>→</span> {`${money(row.price.price)} ${row.price.currency}`}</>;
   };
   const weightOf = (row: HoldingRow) => (row.weight ? <Meter share={row.weight} text={percent(row.weight)} /> : "");
 
@@ -163,6 +165,7 @@ export function Portfolio() {
       rowKey={(row) => row.key}
       onRowClick={(row) => { location.hash = `company/${row.instrumentId}`; }}
       // On a phone: three short lines per holding; the plan is on the company page.
+      sortLabel={t("Sort by")}
       narrow={(row) => ({
         title: <>{riskOf(row)} {row.ticker} {warnings(row)}</>,
         subtitle: <>{row.quantity.toLocaleString(locale())} · {row.account}</>,
