@@ -1,5 +1,5 @@
 import { t, locale } from "../i18n";
-import { Bars, Button, Card, Chip, Field, FieldRow, Heading, LineChart, Meter, ResizableRow, Select, Stack, StatTile, StatTiles, Table, Toned } from "koi-ui";
+import { Bars, Button, Card, Chip, Field, FieldRow, Heading, Level, LineChart, Meter, ResizableRow, Select, SortPicker, Stack, StatTile, StatTiles, Table, Toned, type Column, type Sort } from "koi-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { convertTransactions } from "../calc/fx";
 import { computePositions } from "../calc/positions";
@@ -46,8 +46,8 @@ function useLayout() {
   };
 }
 
-// Risk as a traffic light: low is the gain colour, high the loss colour.
-const RISK_TONE = { low: "gain", medium: "warning", high: "loss" } as const;
+// Risk as signal bars: one bar in the gain colour for low, three in the loss colour for high.
+const RISK_LEVEL = { low: { level: 1, tone: "gain" }, medium: { level: 2, tone: "warning" }, high: { level: 3, tone: "loss" } } as const;
 
 function age(fetchedAt: string) {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(fetchedAt)) / 60000));
@@ -71,6 +71,8 @@ export function Portfolio() {
   const [planning, setPlanning] = useState<{ accountId: string; instrumentId: string; ticker: string } | null>(null);
   const [range, setRange] = useState<(typeof RANGES)[number]["label"]>("1Y");
   const { layout, setSplit, setHeight } = useLayout();
+  const [holdingsSort, setHoldingsSort] = useState<Sort>();
+  const [bondsSort, setBondsSort] = useState<Sort>();
   const year = new Date().getFullYear();
   const tax = useTaxEstimate(year);
 
@@ -128,61 +130,78 @@ export function Portfolio() {
   // With a tag chosen there is no cash, so neither total nor paid in means anything: the chart shows the holdings alone.
   const chartValue = (point: (typeof history)[number]) => (tag ? point.holdings : point.total);
 
+  // Pieces shared by the table (desktop) and the two-line list (phone).
+  type HoldingRow = (typeof rows)[number];
+  const riskOf = (row: HoldingRow) => <Level {...RISK_LEVEL[row.risk]} label={`${t("Risk")}: ${t(row.risk)}`} />;
+  const isStale = (row: HoldingRow) => !!row.price && row.price.source !== "manual" && Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS;
+  const warnings = (row: HoldingRow) => (
+    <>
+      {!row.price && <Chip tone="warning">{t("no price")}</Chip>}
+      {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}
+      {row.oversold && <Chip tone="loss">{t("oversold")}</Chip>}
+    </>
+  );
+  const gainOf = (row: HoldingRow) => {
+    if (row.gainBase === undefined) return "";
+    const tone = toneOf(row.gainBase);
+    return (
+      <>
+        <Toned tone={tone}>{`${signed(row.gainBase)} ${baseCurrency}`}</Toned>
+        {row.costBase ? <> <Chip tone={tone}>{percent(row.gainBase / row.costBase)}</Chip></> : null}
+      </>
+    );
+  };
+  // Average cost (in the account's currency) → today's price (in the price's currency), e.g. "1512,53 PLN → 466,63 USD".
+  const currencyOf = new Map(allAccounts.map((account) => [account.id, account.currency]));
+  const pricesOf = (row: HoldingRow) => {
+    const paid = `${money(row.avgCost)} ${currencyOf.get(row.accountId) ?? baseCurrency}`;
+    if (!row.price) return paid;
+    // The arrow glyph sits low next to digits in most phone fonts; lift it to the digits' middle.
+    return <>{paid} <span aria-hidden="true" style={{ position: "relative", top: "-0.15em" }}>→</span> {`${money(row.price.price)} ${row.price.currency}`}</>;
+  };
+  const weightOf = (row: HoldingRow) => (row.weight ? <Meter share={row.weight} text={percent(row.weight)} /> : "");
+
+  const holdingColumns: Column<HoldingRow>[] = [
+    { key: "ticker", label: t("Ticker"), render: (row) => <>{riskOf(row)} {row.ticker} {row.oversold && <Chip tone="loss">{t("oversold")}</Chip>}</> },
+    { key: "account", label: t("Account") },
+    { key: "quantity", label: t("Quantity"), numeric: true, render: (row) => row.quantity.toLocaleString(locale()) },
+    { key: "avgCost", label: t("Avg cost"), numeric: true, render: (row) => money(row.avgCost) },
+    {
+      key: "price",
+      label: t("Price"),
+      numeric: true,
+      render: (row) => (row.price ? <>{`${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}`} {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>),
+    },
+    // Sorted by the value in the base currency, so shares priced in different currencies compare; shown in the price's own currency.
+    { key: "valueBase", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : `${money(row.value)} ${row.price?.currency ?? ""}`) },
+    // Value and cost can be in different currencies (a USD share bought from a PLN account), so the gain is shown in the base currency.
+    { key: "gainBase", label: t("Gain"), numeric: true, render: gainOf },
+    { key: "weight", label: t("Weight"), numeric: true, render: weightOf },
+    {
+      key: "key",
+      label: "",
+      render: (row) => (
+        <Button size="small" variant="link" onClick={(event) => { event.stopPropagation(); setPlanning({ accountId: row.accountId, instrumentId: row.instrumentId, ticker: row.ticker }); }}>{t("Plan")}</Button>
+      ),
+    },
+  ];
   const holdingsTable = (
     <Table
+      columns={holdingColumns}
+      sort={holdingsSort}
+      onSortChange={setHoldingsSort}
       rows={rows}
       rowKey={(row) => row.key}
       onRowClick={(row) => { location.hash = `company/${row.instrumentId}`; }}
-      columns={[
-        {
-          key: "ticker",
-          label: t("Ticker"),
-          render: (row) => (
-            <>
-              {row.ticker} <Chip tone={RISK_TONE[row.risk]}>{t(row.risk)}</Chip>
-              {row.oversold && <> <Chip tone="loss">{t("oversold")}</Chip></>}
-            </>
-          ),
-        },
-        { key: "account", label: t("Account") },
-        { key: "quantity", label: t("Quantity"), numeric: true, render: (row) => row.quantity.toLocaleString(locale()) },
-        { key: "avgCost", label: t("Avg cost"), numeric: true, render: (row) => money(row.avgCost) },
-        {
-          key: "price",
-          label: t("Price"),
-          numeric: true,
-          render: (row) => {
-            if (!row.price) return <Chip tone="warning">{t("no price")}</Chip>;
-            const stale = row.price.source !== "manual" && Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS;
-            return <>{`${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}`}{stale && <> <Chip tone="warning">{t("stale")}</Chip></>}</>;
-          },
-        },
-        { key: "value", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : `${money(row.value)} ${row.price?.currency ?? ""}`) },
-        // Value and cost can be in different currencies (a USD share bought from a PLN account), so the gain is shown in the base currency.
-        {
-          key: "gainBase",
-          label: t("Gain"),
-          numeric: true,
-          render: (row) => {
-            if (row.gainBase === undefined) return "";
-            const tone = toneOf(row.gainBase);
-            return (
-              <>
-                <Toned tone={tone}>{`${signed(row.gainBase)} ${baseCurrency}`}</Toned>
-                {row.costBase ? <> <Chip tone={tone}>{percent(row.gainBase / row.costBase)}</Chip></> : null}
-              </>
-            );
-          },
-        },
-        { key: "weight", label: t("Weight"), numeric: true, render: (row) => (row.weight ? <Meter share={row.weight} text={percent(row.weight)} /> : "") },
-        {
-          key: "key",
-          label: "",
-          render: (row) => (
-            <Button size="small" variant="link" onClick={(event) => { event.stopPropagation(); setPlanning({ accountId: row.accountId, instrumentId: row.instrumentId, ticker: row.ticker }); }}>{t("Plan")}</Button>
-          ),
-        },
-      ]}
+      // On a phone: three short lines per holding; the plan is on the company page.
+      narrow={(row) => ({
+        title: <>{riskOf(row)} {row.ticker} {warnings(row)}</>,
+        subtitle: <>{row.quantity.toLocaleString(locale())} · {row.account}</>,
+        value: row.valueBase === undefined ? "" : `${money(row.valueBase)} ${baseCurrency}`,
+        detail: gainOf(row),
+        note: weightOf(row),
+        noteDetail: pricesOf(row),
+      })}
     />
   );
 
@@ -220,20 +239,50 @@ export function Portfolio() {
       <Card title={t("By risk")}><Bars label={t("By risk")} items={breakdown(counted, invested, (row) => row.risk).map((entry) => ({ label: t(entry.name), share: entry.share, text: percent(entry.share) }))} /></Card>
     </Stack>
   );
+  // Bonds with their numbers flattened, so every column sorts; amounts are in the bond account's currency.
+  const bondList = bondRows.map((bond) => ({
+    ...bond,
+    value: bond.valuation.value,
+    interest: bond.valuation.interest,
+    redeemed: bond.valuation.ifRedeemedToday,
+    currency: currencyOf.get(bond.accountId) ?? baseCurrency,
+  }));
+  type BondListRow = (typeof bondList)[number];
+  const interestOf = (bond: BondListRow) => {
+    const tone = toneOf(bond.interest);
+    return (
+      <>
+        <Toned tone={tone}>{`${signed(bond.interest)} ${bond.currency}`}</Toned>
+        {bond.valuation.cost ? <> <Chip tone={tone}>{percent(bond.interest / bond.valuation.cost)}</Chip></> : null}
+      </>
+    );
+  };
+  const bondColumns: Column<BondListRow>[] = [
+    { key: "series", label: t("Series") },
+    { key: "account", label: t("Account") },
+    { key: "purchaseDate", label: t("Bought") },
+    { key: "quantity", label: t("Quantity"), numeric: true },
+    { key: "value", label: t("Value"), numeric: true, render: (bond) => `${money(bond.value)} ${bond.currency}` },
+    { key: "interest", label: t("Interest"), numeric: true, render: interestOf },
+    { key: "redeemed", label: t("If redeemed today"), numeric: true, render: (bond) => `${money(bond.redeemed)} ${bond.currency}` },
+  ];
   const bondsCard = (
-    <Card title={t("Bonds")}>
+    <Card title={t("Bonds")} actions={<SortPicker columns={bondColumns} sort={bondsSort} onChange={setBondsSort} label={t("Sort by")} />}>
       <Table
-        rows={bondRows}
+        columns={bondColumns}
+        rows={bondList}
         rowKey={(bond) => bond.id}
-        columns={[
-          { key: "series", label: t("Series") },
-          { key: "account", label: t("Account") },
-          { key: "purchaseDate", label: t("Bought") },
-          { key: "quantity", label: t("Quantity"), numeric: true },
-          { key: "valuation", label: t("Value"), numeric: true, render: (bond) => money(bond.valuation.value) },
-          { key: "id", label: t("Interest"), numeric: true, render: (bond) => money(bond.valuation.interest) },
-          { key: "accountId", label: t("If redeemed today"), numeric: true, render: (bond) => money(bond.valuation.ifRedeemedToday) },
-        ]}
+        sort={bondsSort}
+        onSortChange={setBondsSort}
+        // On a phone: like the holdings, three short lines per bond.
+        narrow={(bond) => ({
+          title: bond.series,
+          subtitle: <>{bond.quantity.toLocaleString(locale())} · {bond.account} · {bond.purchaseDate}</>,
+          value: `${money(bond.value)} ${bond.currency}`,
+          detail: interestOf(bond),
+          note: t("redeemed today"),
+          noteDetail: `${money(bond.redeemed)} ${bond.currency}`,
+        })}
       />
     </Card>
   );
@@ -284,7 +333,7 @@ export function Portfolio() {
           {breakdowns}
         </ResizableRow>
         <ResizableRow label={t("Holdings")} height={layout.heights.holdings} onHeightChange={setHeight("holdings")}>
-          <Card title={t("Holdings")}>{holdingsTable}</Card>
+          <Card title={t("Holdings")} actions={<SortPicker columns={holdingColumns} sort={holdingsSort} onChange={setHoldingsSort} label={t("Sort by")} />}>{holdingsTable}</Card>
         </ResizableRow>
         {bondRows.length > 0 && (
           <ResizableRow label={t("Bonds")} height={layout.heights.bonds} onHeightChange={setHeight("bonds")}>
