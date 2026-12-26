@@ -142,7 +142,8 @@ export function Portfolio() {
           render: (row) => (row.price ? `${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}${row.price.source !== "manual" && Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS ? " (stale)" : ""}` : "no price"),
         },
         { key: "value", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : `${money(row.value)} ${row.price?.currency ?? ""}`) },
-        { key: "gain", label: t("Gain"), numeric: true, render: (row) => (row.gain === undefined ? "" : `${money(row.gain)} ${row.price?.currency ?? ""}`) },
+        // Value and cost can be in different currencies (a USD share bought from a PLN account), so the gain is shown in the base currency.
+        { key: "gainBase", label: t("Gain"), numeric: true, render: (row) => (row.gainBase === undefined ? "" : `${signed(row.gainBase)} ${baseCurrency}`) },
         { key: "weight", label: t("Weight"), numeric: true, render: (row) => (row.weight ? percent(row.weight) : "") },
         {
           key: "key",
