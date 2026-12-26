@@ -19,7 +19,6 @@ export type Row = {
   avgCost: number;
   price?: Price;
   value?: number; // in the price's currency
-  gain?: number; // in the price's currency
   valueBase?: number;
   costBase?: number;
   gainBase?: number;
@@ -98,7 +97,6 @@ export function buildPortfolio({ transactions, accounts, instruments, prices, pl
         avgCost: position.avgCost,
         price,
         value,
-        gain: value === undefined ? undefined : value - position.cost,
         valueBase,
         costBase,
         gainBase: valueBase !== undefined && costBase !== undefined ? valueBase - costBase : undefined,
