@@ -148,7 +148,7 @@ describe("screens with a made-up portfolio", () => {
     choose("Account", "US");
     expect(document.body.textContent).toContain("Value (PLN)8,796.00"); // 4,000 held plus 4,796 cash
     expect(document.body.textContent).toContain("Cash4,796.00");
-    choose("Account", "All accounts");
+    choose("Account", "All");
     choose("Tag", "dividend");
     expect(document.body.textContent).toContain("Value (PLN)4,800.00");
     expect(document.body.textContent).not.toContain("Cash"); // cash has no tag

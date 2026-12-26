@@ -21,6 +21,7 @@ export const pl: Record<string, string> = {
   "what you paid in": "wpłacone",
   gain: "zysk",
   All: "Wszystko",
+  "All|filter": "Wszystkie",
   Transactions: "Transakcje",
   Instruments: "Instrumenty",
   Tax: "Podatek",

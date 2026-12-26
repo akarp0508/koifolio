@@ -93,19 +93,19 @@ export function Transactions() {
       <FieldRow>
         <Field label={t("Account")}>
           <Select value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}>
-            <option value="">{t("All accounts")}</option>
+            <option value="">{t("All|filter")}</option>
             {accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
           </Select>
         </Field>
         <Field label={t("Type")}>
           <Select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
-            <option value="">{t("All types")}</option>
+            <option value="">{t("All|filter")}</option>
             {TYPES.map((type) => <option key={type} value={type}>{t(type)}</option>)}
           </Select>
         </Field>
         <Field label={t("Instrument")}>
           <Select value={instrumentFilter} onChange={(event) => setInstrumentFilter(event.target.value)}>
-            <option value="">{t("All instruments")}</option>
+            <option value="">{t("All|filter")}</option>
             {[...instruments].sort((a, b) => a.ticker.localeCompare(b.ticker)).map((instrument) => <option key={instrument.id} value={instrument.id}>{instrument.ticker}</option>)}
           </Select>
         </Field>

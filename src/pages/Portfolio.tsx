@@ -299,14 +299,14 @@ export function Portfolio() {
       <FieldRow>
         <Field label={t("Account")}>
           <Select value={accountId} onChange={(event) => setAccountId(event.target.value)}>
-            <option value="">{t("All accounts")}</option>
+            <option value="">{t("All|filter")}</option>
             {allAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
           </Select>
         </Field>
         {allTags.length > 0 && (
           <Field label={t("Tag")}>
             <Select value={tag} onChange={(event) => setTag(event.target.value)}>
-              <option value="">{t("All tags")}</option>
+              <option value="">{t("All|filter")}</option>
               {allTags.map((name) => <option key={name} value={name}>{name}</option>)}
             </Select>
           </Field>
