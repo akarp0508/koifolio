@@ -1,7 +1,7 @@
 import { t, locale } from "../i18n";
 import { Button, Chip, Field, FieldRow, Heading, Select, SortPicker, Table, Toned, type Column, type Sort } from "koi-ui";
 import { useState, type MouseEvent } from "react";
-import { cashChange, type Tx } from "../calc/positions";
+import { cashChange, heldOn, type Tx } from "../calc/positions";
 import { RecordModal, useCollection } from "../data";
 import { money, signed, toneOf } from "../format";
 
@@ -52,12 +52,23 @@ export function Transactions() {
     tx.instrumentId ? <a href={`#company/${tx.instrumentId}`} onClick={stop}>{instrumentTickers.get(tx.instrumentId) ?? "?"}</a> : null;
   const cashOf = (tx: Row) => (tx.type === "split" ? "" : <Toned tone={toneOf(tx.cash)}>{`${signed(tx.cash)} ${tx.currency}`}</Toned>);
   const amount = (value: number | undefined) => (value === undefined ? "" : money(value));
-  // What the phone list shows under the cash: the trade itself, or the tax taken from a dividend.
+  // What the phone list shows under the cash: the trade itself, or the shares and per-share amount of a dividend.
   const detailOf = (tx: Row) => {
     if (tx.type === "buy" || tx.type === "sell") return `${(tx.quantity ?? 0).toLocaleString(locale())} × ${money(tx.unitPrice ?? 0)} ${tx.currency}`;
-    if (tx.type === "dividend" && tx.taxWithheld) return `${t("tax")} ${money(tx.taxWithheld)}`;
+    if (tx.type === "dividend" && tx.instrumentId) {
+      // Shares held that day × the gross dividend per share.
+      const shares = heldOn(transactions, tx.accountId, tx.instrumentId, tx.date);
+      return shares > 0 ? `${shares.toLocaleString(locale())} × ${money((tx.amount ?? 0) / shares)} ${tx.currency}` : "";
+    }
     if (tx.type === "split") return `1 : ${tx.ratio ?? "?"}`;
     return "";
+  };
+
+  // The third line: a trade's fee, or the tax taken from a dividend.
+  const noteOf = (tx: Row) => {
+    if ((tx.type === "buy" || tx.type === "sell") && tx.fee) return `${t("fee")} ${money(tx.fee)}`;
+    if (tx.type === "dividend" && tx.taxWithheld) return `${t("tax")} ${money(tx.taxWithheld)}`;
+    return undefined;
   };
 
   const columns: Column<Row>[] = [
@@ -112,7 +123,7 @@ export function Transactions() {
           value: cashOf(tx),
           subtitle: <>{tx.date} · {accountNames.get(tx.accountId) ?? "?"}</>,
           detail: detailOf(tx),
-          noteDetail: (tx.type === "buy" || tx.type === "sell") && tx.fee ? `${t("fee")} ${money(tx.fee)}` : undefined,
+          noteDetail: noteOf(tx),
         })}
       />
       {editing && (

@@ -130,6 +130,20 @@ export function cashChange(tx: Tx): number {
   }[tx.type];
 }
 
+/** How many shares of an instrument an account held at the end of a day: buys less sales up to it, with splits applied. */
+export function heldOn(transactions: Tx[], accountId: string, instrumentId: string, date: string): number {
+  const mine = transactions
+    .filter((tx) => tx.accountId === accountId && tx.instrumentId === instrumentId && tx.date <= date)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  let quantity = 0;
+  for (const tx of mine) {
+    if (tx.type === "buy") quantity += tx.quantity ?? 0;
+    else if (tx.type === "sell") quantity -= tx.quantity ?? 0;
+    else if (tx.type === "split") quantity *= tx.ratio ?? 1;
+  }
+  return quantity;
+}
+
 export function cashBalances(transactions: Tx[]): Map<string, number> {
   const cash = new Map<string, number>();
   for (const tx of transactions) cash.set(tx.accountId, (cash.get(tx.accountId) ?? 0) + cashChange(tx));
