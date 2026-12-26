@@ -114,23 +114,25 @@ export function computePositions(transactions: Tx[], accounts: Account[]): Posit
 }
 
 /** Cash per account, from its transactions only (never stored). */
+/** How one transaction moves its account's cash: buys take money out, sales, dividends (after tax) and deposits bring it in. */
+export function cashChange(tx: Tx): number {
+  const gross = (tx.quantity ?? 0) * (tx.unitPrice ?? 0);
+  const amount = tx.amount ?? 0;
+  return {
+    buy: -(gross + (tx.fee ?? 0)),
+    sell: gross - (tx.fee ?? 0),
+    dividend: amount - (tx.taxWithheld ?? 0),
+    deposit: amount,
+    opening: amount,
+    withdrawal: -amount,
+    fee: -amount,
+    split: 0,
+  }[tx.type];
+}
+
 export function cashBalances(transactions: Tx[]): Map<string, number> {
   const cash = new Map<string, number>();
-  for (const tx of transactions) {
-    const gross = (tx.quantity ?? 0) * (tx.unitPrice ?? 0);
-    const amount = tx.amount ?? 0;
-    const change = {
-      buy: -(gross + (tx.fee ?? 0)),
-      sell: gross - (tx.fee ?? 0),
-      dividend: amount - (tx.taxWithheld ?? 0),
-      deposit: amount,
-      opening: amount,
-      withdrawal: -amount,
-      fee: -amount,
-      split: 0,
-    }[tx.type];
-    cash.set(tx.accountId, (cash.get(tx.accountId) ?? 0) + change);
-  }
+  for (const tx of transactions) cash.set(tx.accountId, (cash.get(tx.accountId) ?? 0) + cashChange(tx));
   return cash;
 }
 

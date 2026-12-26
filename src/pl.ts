@@ -5,6 +5,8 @@ export const pl: Record<string, string> = {
   "Sort by": "Sortuj według",
   "redeemed today": "wykup dziś",
   "no exchange rate yet": "brak kursu",
+  "All types": "Wszystkie typy",
+  tax: "podatek",
   stale: "nieaktualna",
   "no price": "brak ceny",
   oversold: "sprzedano za dużo",
