@@ -86,7 +86,7 @@ export function Transactions() {
     <>
       <Heading
         level={1}
-        actions={<><SortPicker columns={columns} sort={sort} onChange={setSort} label={t("Sort by")} /><Button variant="primary" onClick={() => setEditing("new")}>{t("Add transaction")}</Button></>}
+        actions={<><SortPicker columns={columns} sort={sort} onChange={setSort} label={t("Sort by")} /><Button variant="primary" icon="+" onClick={() => setEditing("new")}>{t("Add transaction")}</Button></>}
       >
         {t("Transactions")}
       </Heading>
