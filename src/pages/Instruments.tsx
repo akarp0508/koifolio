@@ -1,32 +1,92 @@
-import { t } from "../i18n";
-import { Button, Heading, Table } from "koi-ui";
+import { t, locale } from "../i18n";
+import { Button, Checkbox, Chip, Field, FieldRow, Heading, Input, Select, SortPicker, Table, type Column, type Sort } from "koi-ui";
 import { useState } from "react";
+import { computePositions } from "../calc/positions";
 import { RecordModal, useCollection } from "../data";
+import { money } from "../format";
+import { isStalePrice, priceAge, RiskLevel } from "../portfolio/display";
+import { parseTags } from "../portfolio/tags";
 
 type Editing = { id: string } | "new" | null;
 
 export function Instruments() {
   const { records: instruments } = useCollection("instruments");
+  const { records: prices } = useCollection("prices");
+  const { records: transactions } = useCollection("transactions");
+  const { records: accounts } = useCollection("accounts");
   const [editing, setEditing] = useState<Editing>(null);
+  const [search, setSearch] = useState("");
+  const [sector, setSector] = useState("");
+  const [heldOnly, setHeldOnly] = useState(false);
+  const [sort, setSort] = useState<Sort>();
   const edited = instruments.find((instrument) => editing !== "new" && instrument.id === editing?.id);
+
+  // Shares held now, over all accounts.
+  const held = new Map<string, number>();
+  for (const position of computePositions(transactions, accounts)) held.set(position.instrumentId, (held.get(position.instrumentId) ?? 0) + position.quantity);
+  const priceOf = new Map(prices.map((price) => [price.instrumentId, price]));
+  const sectors = [...new Set(instruments.map((instrument) => instrument.sector).filter(Boolean))].sort();
+
+  const query = search.trim().toLowerCase();
+  // Flat numbers, so price and held sort; a filter on text, sector and "held now".
+  const rows = instruments
+    .map((instrument) => ({ ...instrument, price: priceOf.get(instrument.id), priceValue: priceOf.get(instrument.id)?.price, held: held.get(instrument.id) ?? 0 }))
+    .filter((row) => !query || [row.ticker, row.name, row.sector].some((text) => text?.toLowerCase().includes(query)))
+    .filter((row) => !sector || row.sector === sector)
+    .filter((row) => !heldOnly || row.held > 1e-9)
+    .sort((a, b) => a.ticker.localeCompare(b.ticker));
+  type Row = (typeof rows)[number];
+
+  const tagsOf = (row: Row) => parseTags(row.tags).map((tag) => <Chip key={tag}>{tag}</Chip>);
+  const priceText = (row: Row) => (row.price ? `${money(row.price.price)} ${row.price.currency}` : "");
+  const ageOf = (row: Row) => (row.price ? <>{priceAge(row.price.fetchedAt)} {isStalePrice(row.price) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>);
+  const heldText = (row: Row) => (row.held > 1e-9 ? row.held.toLocaleString(locale()) : "");
+
+  const columns: Column<Row>[] = [
+    { key: "ticker", label: t("Ticker"), render: (row) => <><RiskLevel risk={row.risk} /> {row.ticker}</> },
+    { key: "name", label: t("Name") },
+    { key: "sector", label: t("Sector") },
+    { key: "tags", label: t("Tags"), render: (row) => <>{tagsOf(row)}</> },
+    { key: "priceValue", label: t("Price"), numeric: true, render: (row) => <>{priceText(row)} {ageOf(row)}</> },
+    { key: "held", label: t("Held"), numeric: true, render: heldText },
+  ];
 
   return (
     <>
-      <Heading level={1} actions={<Button variant="primary" onClick={() => setEditing("new")}>{t("Add instrument")}</Button>}>
+      <Heading
+        level={1}
+        actions={<><SortPicker columns={columns} sort={sort} onChange={setSort} label={t("Sort by")} /><Button variant="primary" icon="+" onClick={() => setEditing("new")}>{t("Add instrument")}</Button></>}
+      >
         {t("Instruments")}
       </Heading>
+      <FieldRow>
+        <Field label={t("Search")}>
+          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("Ticker, name or sector")} />
+        </Field>
+        <Field label={t("Sector")}>
+          <Select value={sector} onChange={(event) => setSector(event.target.value)}>
+            <option value="">{t("All|filter")}</option>
+            {sectors.map((name) => <option key={name} value={name}>{name}</option>)}
+          </Select>
+        </Field>
+      </FieldRow>
+      <Checkbox label={t("Only held now")} checked={heldOnly} onChange={(event) => setHeldOnly(event.target.checked)} />
       <Table
-        rows={instruments}
-        rowKey={(instrument) => instrument.id}
-        onRowClick={(instrument) => { location.hash = `company/${instrument.id}`; }}
-        columns={[
-          { key: "ticker", label: t("Ticker") },
-          { key: "name", label: t("Name") },
-          { key: "sector", label: t("Sector") },
-          { key: "risk", label: t("Risk"), render: (instrument) => t(instrument.risk) },
-          { key: "tags", label: t("Tags") },
-          { key: "currency", label: t("Currency") },
-        ]}
+        rows={rows}
+        rowKey={(row) => row.id}
+        onRowClick={(row) => { location.hash = `company/${row.id}`; }}
+        columns={columns}
+        sort={sort}
+        onSortChange={setSort}
+        // On a phone: risk, ticker and tags with the price; the name with what's held; the sector with the price's age.
+        narrow={(row) => ({
+          title: <><RiskLevel risk={row.risk} /> {row.ticker} {tagsOf(row)}</>,
+          value: priceText(row),
+          subtitle: row.name,
+          detail: heldText(row) && `${heldText(row)} ${t("held")}`,
+          note: row.sector,
+          noteDetail: ageOf(row),
+        })}
       />
       {editing && <InstrumentModal record={edited} onClose={() => setEditing(null)} />}
     </>

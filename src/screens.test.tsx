@@ -183,8 +183,16 @@ describe("screens with a made-up portfolio", () => {
     expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
   });
 
+  it("Instruments shows each one's price and what's held, and filters", async () => {
+    const text = await show(<pages.Instruments />);
+    expect(text).toContain("50.00 USD"); // KOIB's price, in the currency the price fetch found
+    expect(document.querySelector('[aria-label="Risk: high"]')).not.toBeNull(); // KOIB's signal bars
+    expect(document.querySelector("td .koi-chip")?.textContent).toBe("dividend"); // KOIA's tag as a chip
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "koi b" } });
+    expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
+  });
+
   it("the other screens list the made-up data", async () => {
-    expect(await show(<pages.Instruments />)).toContain("KOIBKoi BTechhighUSD"); // currency found by the price fetch
     cleanup();
     expect(await show(<pages.Rules />)).toContain("fail");
     cleanup();

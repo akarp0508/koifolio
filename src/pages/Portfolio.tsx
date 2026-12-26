@@ -1,6 +1,6 @@
 import { t, locale } from "../i18n";
 import { money, percent, signed, toneOf } from "../format";
-import { Bars, Button, Card, Chip, Field, FieldRow, Heading, Level, LineChart, Meter, ResizableRow, Select, SortPicker, Stack, StatTile, StatTiles, Table, Toned, type Column, type Sort } from "koi-ui";
+import { Bars, Button, Card, Chip, Field, FieldRow, Heading, LineChart, Meter, ResizableRow, Select, SortPicker, Stack, StatTile, StatTiles, Table, Toned, type Column, type Sort } from "koi-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { convert, convertTransactions } from "../calc/fx";
 import { computePositions } from "../calc/positions";
@@ -8,7 +8,8 @@ import { changeOver, PERIODS, valueOverTime } from "../calc/portfolioHistory";
 import { RecordModal, useCollection, useSingle } from "../data";
 import { parseTags } from "../portfolio/tags";
 import { useFx } from "../fx/FxRates";
-import { breakdown, buildPortfolio, STALE_AFTER_MS } from "../portfolio/rows";
+import { breakdown, buildPortfolio } from "../portfolio/rows";
+import { isStalePrice, priceAge, RiskLevel } from "../portfolio/display";
 import { useCloses } from "../prices/HistoryUpdates";
 import { usePriceUpdates } from "../prices/PriceUpdates";
 import { useRuleResults } from "../portfolio/useRuleResults";
@@ -42,14 +43,6 @@ function useLayout() {
     setSplit: (split: number | undefined) => change((current) => ({ ...current, split })),
     setHeight: (row: string) => (height: number | undefined) => change((current) => ({ ...current, heights: { ...current.heights, [row]: height } })),
   };
-}
-
-// Risk as signal bars: one bar in the gain colour for low, three in the loss colour for high.
-const RISK_LEVEL = { low: { level: 1, tone: "gain" }, medium: { level: 2, tone: "warning" }, high: { level: 3, tone: "loss" } } as const;
-
-function age(fetchedAt: string) {
-  const minutes = Math.max(0, Math.round((Date.now() - Date.parse(fetchedAt)) / 60000));
-  return minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
 }
 
 export function Portfolio() {
@@ -129,8 +122,8 @@ export function Portfolio() {
 
   // Pieces shared by the table (desktop) and the two-line list (phone).
   type HoldingRow = (typeof rows)[number];
-  const riskOf = (row: HoldingRow) => <Level {...RISK_LEVEL[row.risk]} label={`${t("Risk")}: ${t(row.risk)}`} />;
-  const isStale = (row: HoldingRow) => !!row.price && row.price.source !== "manual" && Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS;
+  const riskOf = (row: HoldingRow) => <RiskLevel risk={row.risk} />;
+  const isStale = (row: HoldingRow) => !!row.price && isStalePrice(row.price);
   const warnings = (row: HoldingRow) => (
     <>
       {!row.price && <Chip tone="warning">{t("no price")}</Chip>}
@@ -173,7 +166,7 @@ export function Portfolio() {
       key: "price",
       label: t("Price"),
       numeric: true,
-      render: (row) => (row.price ? <>{`${inAccountText(row, priceNow(row))} · ${age(row.price.fetchedAt)}`} {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>),
+      render: (row) => (row.price ? <>{`${inAccountText(row, priceNow(row))} · ${priceAge(row.price.fetchedAt)}`} {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>),
     },
     // Sorted by the value in the base currency, so holdings in different currencies compare; shown in the account's currency.
     { key: "valueBase", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : inAccountText(row, valueNow(row))) },
