@@ -1,11 +1,11 @@
-import { t, locale } from "../i18n";
+import { t } from "../i18n";
+import { money } from "../format";
 import { Card, Chip, Field, Heading, Select, Stack, StatTile, StatTiles, Table } from "koi-ui";
 import { useState } from "react";
 import { useCollection } from "../data";
 import { useFx } from "../fx/FxRates";
 import { useTaxEstimate } from "../portfolio/useTaxEstimate";
 
-const money = (value: number) => value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** The tax for a calendar year on sales and dividends, in the base currency. A rough estimate, not tax advice. */
 export function Tax() {

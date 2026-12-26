@@ -1,4 +1,5 @@
 import { t, locale } from "../i18n";
+import { money, percent } from "../format";
 import { Button, Card, Heading, LineChart, Stack, StatTile, StatTiles, Table, Tabs } from "koi-ui";
 import { useMemo, useState } from "react";
 import { convertTransactions } from "../calc/fx";
@@ -10,8 +11,6 @@ import { useCloses } from "../prices/HistoryUpdates";
 import { InstrumentModal } from "./Instruments";
 import { NoteEditor } from "./NoteEditor";
 
-const money = (value: number) => value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const percent = (value: number) => value.toLocaleString(locale(), { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** One page per company: its numbers (all accounts or one), a chart, the plan, the note and the trades. */
 export function Company({ id }: { id: string }) {

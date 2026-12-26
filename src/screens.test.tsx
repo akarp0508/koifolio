@@ -148,7 +148,7 @@ describe("screens with a made-up portfolio", () => {
     choose("Account", "US");
     expect(document.body.textContent).toContain("Value (PLN)8,796.00"); // 4,000 held plus 4,796 cash
     expect(document.body.textContent).toContain("Cash4,796.00");
-    choose("Account", "All accounts");
+    choose("Account", "All");
     choose("Tag", "dividend");
     expect(document.body.textContent).toContain("Value (PLN)4,800.00");
     expect(document.body.textContent).not.toContain("Cash"); // cash has no tag
@@ -172,9 +172,18 @@ describe("screens with a made-up portfolio", () => {
     expect(document.body.textContent).toContain("Tax on sales (PLN)18.43"); // 19% of 1,098 - 1,001 = 97
   });
 
+  it("Transactions shows the cash each one moved, and filters", async () => {
+    const text = await show(<pages.Transactions />);
+    expect(text).not.toContain("undefined");
+    expect(text).toContain("-5,005.00 PLN"); // buy KOIA 50 at 100, fee 5
+    expect(text).toContain("+162.00 PLN"); // dividend 200 less 38 tax
+    expect(text).toContain("-801.00 USD"); // the US account's buy, in its own currency
+    expect(document.querySelector('td a[href^="#company/"]')).not.toBeNull(); // the ticker opens the company
+    choose("Type", "dividend");
+    expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
+  });
+
   it("the other screens list the made-up data", async () => {
-    expect(await show(<pages.Transactions />)).not.toContain("undefined");
-    cleanup();
     expect(await show(<pages.Instruments />)).toContain("KOIBKoi BTechhighUSD"); // currency found by the price fetch
     cleanup();
     expect(await show(<pages.Rules />)).toContain("fail");

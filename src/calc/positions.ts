@@ -114,23 +114,54 @@ export function computePositions(transactions: Tx[], accounts: Account[]): Posit
 }
 
 /** Cash per account, from its transactions only (never stored). */
+/** How one transaction moves its account's cash: buys take money out, sales, dividends (after tax) and deposits bring it in. */
+export function cashChange(tx: Tx): number {
+  const gross = (tx.quantity ?? 0) * (tx.unitPrice ?? 0);
+  const amount = tx.amount ?? 0;
+  return {
+    buy: -(gross + (tx.fee ?? 0)),
+    sell: gross - (tx.fee ?? 0),
+    dividend: amount - (tx.taxWithheld ?? 0),
+    deposit: amount,
+    opening: amount,
+    withdrawal: -amount,
+    fee: -amount,
+    split: 0,
+  }[tx.type];
+}
+
+/** How many shares of an instrument an account held at the end of a day: buys less sales up to it, with splits applied. */
+export function heldOn(transactions: Tx[], accountId: string, instrumentId: string, date: string): number {
+  const mine = transactions
+    .filter((tx) => tx.accountId === accountId && tx.instrumentId === instrumentId && tx.date <= date)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  let quantity = 0;
+  for (const tx of mine) {
+    if (tx.type === "buy") quantity += tx.quantity ?? 0;
+    else if (tx.type === "sell") quantity -= tx.quantity ?? 0;
+    else if (tx.type === "split") quantity *= tx.ratio ?? 1;
+  }
+  return quantity;
+}
+
+/**
+ * The shares a dividend was paid on. It goes to whoever held them on the record date, a few days before it is paid,
+ * which isn't stored: so when everything was sold by the payment day, the last shares held before that count.
+ */
+export function sharesForDividend(transactions: Tx[], accountId: string, instrumentId: string, date: string): number {
+  const held = heldOn(transactions, accountId, instrumentId, date);
+  if (held > 1e-9) return held;
+  const lastSale = transactions
+    .filter((tx) => tx.accountId === accountId && tx.instrumentId === instrumentId && tx.type === "sell" && tx.date <= date)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!lastSale) return 0;
+  const dayBefore = new Date(Date.parse(lastSale.date) - 86400000).toISOString().slice(0, 10);
+  return heldOn(transactions, accountId, instrumentId, dayBefore);
+}
+
 export function cashBalances(transactions: Tx[]): Map<string, number> {
   const cash = new Map<string, number>();
-  for (const tx of transactions) {
-    const gross = (tx.quantity ?? 0) * (tx.unitPrice ?? 0);
-    const amount = tx.amount ?? 0;
-    const change = {
-      buy: -(gross + (tx.fee ?? 0)),
-      sell: gross - (tx.fee ?? 0),
-      dividend: amount - (tx.taxWithheld ?? 0),
-      deposit: amount,
-      opening: amount,
-      withdrawal: -amount,
-      fee: -amount,
-      split: 0,
-    }[tx.type];
-    cash.set(tx.accountId, (cash.get(tx.accountId) ?? 0) + change);
-  }
+  for (const tx of transactions) cash.set(tx.accountId, (cash.get(tx.accountId) ?? 0) + cashChange(tx));
   return cash;
 }
 

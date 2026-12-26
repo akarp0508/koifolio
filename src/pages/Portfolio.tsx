@@ -1,4 +1,5 @@
 import { t, locale } from "../i18n";
+import { money, percent, signed, toneOf } from "../format";
 import { Bars, Button, Card, Chip, Field, FieldRow, Heading, Level, LineChart, Meter, ResizableRow, Select, SortPicker, Stack, StatTile, StatTiles, Table, Toned, type Column, type Sort } from "koi-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { convert, convertTransactions } from "../calc/fx";
@@ -13,9 +14,6 @@ import { usePriceUpdates } from "../prices/PriceUpdates";
 import { useRuleResults } from "../portfolio/useRuleResults";
 import { useTaxEstimate } from "../portfolio/useTaxEstimate";
 
-const money = (value: number) => value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const percent = (value: number) => value.toLocaleString(locale(), { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const signed = (value: number) => `${value >= 0 ? "+" : ""}${money(value)}`;
 
 // How far back the chart reaches; the period changes under it stay as they are.
 const RANGES = [
@@ -122,7 +120,6 @@ export function Portfolio() {
   );
 
   const tone = gain >= 0 ? "gain" : "loss";
-  const toneOf = (value: number): "gain" | "loss" => (value >= 0 ? "gain" : "loss");
   const days = RANGES.find((entry) => entry.label === range)?.days ?? Infinity;
   const latest = history[history.length - 1]?.date;
   const from = latest && days !== Infinity ? new Date(Date.parse(latest) - days * 86400000).toISOString().slice(0, 10) : "";
@@ -302,14 +299,14 @@ export function Portfolio() {
       <FieldRow>
         <Field label={t("Account")}>
           <Select value={accountId} onChange={(event) => setAccountId(event.target.value)}>
-            <option value="">{t("All accounts")}</option>
+            <option value="">{t("All|filter")}</option>
             {allAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
           </Select>
         </Field>
         {allTags.length > 0 && (
           <Field label={t("Tag")}>
             <Select value={tag} onChange={(event) => setTag(event.target.value)}>
-              <option value="">{t("All tags")}</option>
+              <option value="">{t("All|filter")}</option>
               {allTags.map((name) => <option key={name} value={name}>{name}</option>)}
             </Select>
           </Field>
