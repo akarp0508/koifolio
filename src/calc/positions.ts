@@ -168,17 +168,44 @@ export function cashBalances(transactions: Tx[]): Map<string, number> {
 export type Close = { date: string; close: number };
 
 /** What a holding was worth each day: the quantity held at the end of that day times the close. Days before the first purchase are left out. */
-export function valueHistory(transactions: Tx[], closes: Close[]): { date: string; value: number }[] {
-  const trades = adjustForSplits(transactions).filter((tx) => tx.type === "buy" || tx.type === "sell").sort((a, b) => a.date.localeCompare(b.date));
-  const result: { date: string; value: number }[] = [];
-  let next = 0;
+/**
+ * Shares held and what they cost, by the average-cost method, in the trades' own price currency
+ * (fees left out: they are in the account's currency). A sale takes out its share of the cost.
+ */
+function heldCost(trades: Tx[]) {
   let quantity = 0;
-  for (const { date, close } of [...closes].sort((a, b) => a.date.localeCompare(b.date))) {
-    while (next < trades.length && trades[next].date <= date) {
-      quantity += (trades[next].type === "buy" ? 1 : -1) * (trades[next].quantity ?? 0);
-      next++;
+  let cost = 0;
+  for (const trade of trades) {
+    const shares = trade.quantity ?? 0;
+    if (trade.type === "buy") {
+      quantity += shares;
+      cost += shares * (trade.unitPrice ?? 0);
+    } else if (quantity > 1e-9) {
+      cost -= (cost / quantity) * Math.min(shares, quantity);
+      quantity -= shares;
     }
-    if (quantity > 1e-9) result.push({ date, value: quantity * close });
+  }
+  return { quantity, cost };
+}
+
+const tradesInOrder = (transactions: Tx[]) =>
+  adjustForSplits(transactions).filter((tx) => tx.type === "buy" || tx.type === "sell").sort((a, b) => a.date.localeCompare(b.date));
+
+/** The held shares' value at each close, and what they cost, while any are held. */
+export function valueHistory(transactions: Tx[], closes: Close[]): { date: string; value: number; cost: number }[] {
+  const trades = tradesInOrder(transactions);
+  const result: { date: string; value: number; cost: number }[] = [];
+  let next = 0;
+  for (const { date, close } of [...closes].sort((a, b) => a.date.localeCompare(b.date))) {
+    while (next < trades.length && trades[next].date <= date) next++;
+    const { quantity, cost } = heldCost(trades.slice(0, next));
+    if (quantity > 1e-9) result.push({ date, value: quantity * close, cost });
   }
   return result;
+}
+
+/** The average price paid for the shares held now, in the trades' price currency; undefined when none are held. */
+export function avgBuyPrice(transactions: Tx[]): number | undefined {
+  const { quantity, cost } = heldCost(tradesInOrder(transactions));
+  return quantity > 1e-9 ? cost / quantity : undefined;
 }
