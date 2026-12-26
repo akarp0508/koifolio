@@ -134,7 +134,9 @@ describe("screens with a made-up portfolio", () => {
     expect(text).toContain("1,174.10"); // the bond
     expect(text).not.toContain("no exchange rate yet");
     expect(document.querySelector(".koi-chart-reference")).not.toBeNull(); // the "what you paid in" line
-    expect(document.querySelectorAll(".koi-resizable")).toHaveLength(3); // chart with breakdowns, holdings, bonds
+    expect(document.querySelectorAll(".koi-resizable")).toHaveLength(3);
+    expect(document.querySelectorAll("td .koi-chip-gain").length).toBeGreaterThan(0); // KOIA's low risk and its gain %
+    expect(document.querySelectorAll("td .koi-meter")).toHaveLength(2); // a weight bar per holding // chart with breakdowns, holdings, bonds
     expect(text).not.toContain("undefined");
   });
 
