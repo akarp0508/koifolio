@@ -72,6 +72,7 @@ export function Portfolio() {
   const [range, setRange] = useState<(typeof RANGES)[number]["label"]>("1Y");
   const { layout, setSplit, setHeight } = useLayout();
   const [holdingsSort, setHoldingsSort] = useState<Sort>();
+  const [bondsSort, setBondsSort] = useState<Sort>();
   const year = new Date().getFullYear();
   const tax = useTaxEstimate(year);
 
@@ -238,20 +239,50 @@ export function Portfolio() {
       <Card title={t("By risk")}><Bars label={t("By risk")} items={breakdown(counted, invested, (row) => row.risk).map((entry) => ({ label: t(entry.name), share: entry.share, text: percent(entry.share) }))} /></Card>
     </Stack>
   );
+  // Bonds with their numbers flattened, so every column sorts; amounts are in the bond account's currency.
+  const bondList = bondRows.map((bond) => ({
+    ...bond,
+    value: bond.valuation.value,
+    interest: bond.valuation.interest,
+    redeemed: bond.valuation.ifRedeemedToday,
+    currency: currencyOf.get(bond.accountId) ?? baseCurrency,
+  }));
+  type BondListRow = (typeof bondList)[number];
+  const interestOf = (bond: BondListRow) => {
+    const tone = toneOf(bond.interest);
+    return (
+      <>
+        <Toned tone={tone}>{`${signed(bond.interest)} ${bond.currency}`}</Toned>
+        {bond.valuation.cost ? <> <Chip tone={tone}>{percent(bond.interest / bond.valuation.cost)}</Chip></> : null}
+      </>
+    );
+  };
+  const bondColumns: Column<BondListRow>[] = [
+    { key: "series", label: t("Series") },
+    { key: "account", label: t("Account") },
+    { key: "purchaseDate", label: t("Bought") },
+    { key: "quantity", label: t("Quantity"), numeric: true },
+    { key: "value", label: t("Value"), numeric: true, render: (bond) => `${money(bond.value)} ${bond.currency}` },
+    { key: "interest", label: t("Interest"), numeric: true, render: interestOf },
+    { key: "redeemed", label: t("If redeemed today"), numeric: true, render: (bond) => `${money(bond.redeemed)} ${bond.currency}` },
+  ];
   const bondsCard = (
-    <Card title={t("Bonds")}>
+    <Card title={t("Bonds")} actions={<SortPicker columns={bondColumns} sort={bondsSort} onChange={setBondsSort} label={t("Sort by")} />}>
       <Table
-        rows={bondRows}
+        columns={bondColumns}
+        rows={bondList}
         rowKey={(bond) => bond.id}
-        columns={[
-          { key: "series", label: t("Series") },
-          { key: "account", label: t("Account") },
-          { key: "purchaseDate", label: t("Bought") },
-          { key: "quantity", label: t("Quantity"), numeric: true },
-          { key: "valuation", label: t("Value"), numeric: true, render: (bond) => money(bond.valuation.value) },
-          { key: "id", label: t("Interest"), numeric: true, render: (bond) => money(bond.valuation.interest) },
-          { key: "accountId", label: t("If redeemed today"), numeric: true, render: (bond) => money(bond.valuation.ifRedeemedToday) },
-        ]}
+        sort={bondsSort}
+        onSortChange={setBondsSort}
+        // On a phone: like the holdings, three short lines per bond.
+        narrow={(bond) => ({
+          title: bond.series,
+          subtitle: <>{bond.quantity.toLocaleString(locale())} · {bond.account} · {bond.purchaseDate}</>,
+          value: `${money(bond.value)} ${bond.currency}`,
+          detail: interestOf(bond),
+          note: t("redeemed today"),
+          noteDetail: `${money(bond.redeemed)} ${bond.currency}`,
+        })}
       />
     </Card>
   );
