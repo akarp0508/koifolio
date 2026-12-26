@@ -185,7 +185,8 @@ export function Portfolio() {
           numeric: true,
           render: (row) => (row.price ? <>{`${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}`} {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>),
         },
-        { key: "value", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : `${money(row.value)} ${row.price?.currency ?? ""}`) },
+        // Sorted by the value in the base currency, so shares priced in different currencies compare; shown in the price's own currency.
+        { key: "valueBase", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : `${money(row.value)} ${row.price?.currency ?? ""}`) },
         // Value and cost can be in different currencies (a USD share bought from a PLN account), so the gain is shown in the base currency.
         { key: "gainBase", label: t("Gain"), numeric: true, render: gainOf },
         { key: "weight", label: t("Weight"), numeric: true, render: weightOf },
