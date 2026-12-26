@@ -125,27 +125,33 @@ export function Company({ id }: { id: string }) {
           title={`${t("Price")} (${priceCurrency})`}
           actions={<Tabs label={t("Range")} value={range} onChange={setRange} tabs={RANGES.map((choice) => ({ id: choice.id, label: choice.id === "all" ? t("All|range") : choice.id, content: null }))} />}
         >
-          <CandleChart
-            label={`${t("Price")} ${instrument.ticker}`}
-            candles={shownDays}
-            format={money}
-            reference={avgPaid === undefined ? undefined : { value: avgPaid, name: t("Avg cost") }}
-            names={{ open: t("Open"), high: t("High"), low: t("Low"), close: t("Close") }}
-            fill
-          />
+          {/* Stack fill lets the chart grow with its resizable row. */}
+          <Stack fill>
+            <CandleChart
+              label={`${t("Price")} ${instrument.ticker}`}
+              candles={shownDays}
+              format={money}
+              reference={avgPaid === undefined ? undefined : { value: avgPaid, name: t("Avg cost") }}
+              names={{ open: t("Open"), high: t("High"), low: t("Low"), close: t("Close") }}
+              fill
+            />
+          </Stack>
         </Card>
       </ResizableRow>
       <ResizableRow label={t("Value over time")} height={layout.heights.value ?? 320} onHeightChange={setHeight("value")} minHeight={220}>
         <Card title={`${t("Value over time")} (${priceCurrency})`}>
-          <LineChart
-            label={`${t("Value")} ${instrument.ticker}`}
-            tone={values.length > 0 && values[values.length - 1].value < values[values.length - 1].cost ? "loss" : "gain"}
-            points={values.map((point) => ({ x: point.date, y: point.value }))}
-            reference={values.map((point) => ({ x: point.date, y: point.cost }))}
-            names={{ line: t("Value"), reference: t("Cost"), difference: t("Gain") }}
-            format={money}
-            fill
-          />
+          {/* Stack fill lets the chart grow with its resizable row. */}
+          <Stack fill>
+            <LineChart
+              label={`${t("Value")} ${instrument.ticker}`}
+              tone={values.length > 0 && values[values.length - 1].value < values[values.length - 1].cost ? "loss" : "gain"}
+              points={values.map((point) => ({ x: point.date, y: point.value }))}
+              reference={values.map((point) => ({ x: point.date, y: point.cost }))}
+              names={{ line: t("Value"), reference: t("Cost"), difference: t("Gain") }}
+              format={money}
+              fill
+            />
+          </Stack>
         </Card>
       </ResizableRow>
       {/* A plan belongs to one account, so it shows only on an account's tab. */}
