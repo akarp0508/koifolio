@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashBalances, computePositions, heldOn, sharesForDividend, valueHistory, type Tx } from "./positions";
+import { avgBuyPrice, cashBalances, computePositions, heldOn, sharesForDividend, valueHistory, type Tx } from "./positions";
 
 const tx = (partial: Partial<Tx> & Pick<Tx, "type" | "date">): Tx => ({ id: Math.random().toString(), accountId: "a", instrumentId: "i", ...partial });
 const history: Tx[] = [
@@ -37,7 +37,13 @@ describe("value history", () => {
       { date: "2026-01-15", close: 12 },
       { date: "2026-03-02", close: 30 },
     ]);
-    expect(values).toEqual([{ date: "2026-01-15", value: 120 }, { date: "2026-03-02", value: 300 }]);
+    // Cost by average: 10 × 10, then 10 × 10 + 10 × 20 = 300, and selling half takes out half of it.
+    expect(values).toEqual([{ date: "2026-01-15", value: 120, cost: 100 }, { date: "2026-03-02", value: 300, cost: 150 }]);
+  });
+
+  it("gives the average price paid for the shares held now", () => {
+    expect(avgBuyPrice(history)).toBe(15);
+    expect(avgBuyPrice([...history, tx({ type: "sell", date: "2026-04-01", quantity: 10, unitPrice: 30 })])).toBeUndefined();
   });
 });
 

@@ -156,9 +156,11 @@ describe("screens with a made-up portfolio", () => {
 
   it("Company shows the holding, its weight in the whole portfolio and its trades", async () => {
     const text = await show(<Company id={ids.koia} />);
-    expect(text).toContain("Quantity40");
-    expect(text).toContain("Value (PLN)4,800.00");
-    expect(text).toContain("Unrealized gain796.00");
+    expect(text).toContain("Value (PLN)4,800.0040 held");
+    expect(text).toContain("Unrealized gain+796.0019.9%");
+    expect(text).toContain("Avg cost100.00 PLN"); // bought at 100, part sold: the rest still cost 100 each
+    expect(text).toContain("+1,098.00 PLN"); // the sale, in the Transactions look
+    expect(document.querySelectorAll(".koi-candle-up, .koi-candle-down").length).toBeGreaterThan(1);
     expect(text).toContain("Weight in invested48.1%"); // 4,800 of 9,974.10
     expect(text).not.toContain("undefined");
     act(() => { fireEvent.click(screen.getByRole("tab", { name: "Main" })); });
