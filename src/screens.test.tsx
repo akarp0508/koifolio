@@ -163,6 +163,7 @@ describe("screens with a made-up portfolio", () => {
     expect(document.querySelectorAll(".koi-candle-up, .koi-candle-down").length).toBeGreaterThan(1);
     expect(text).toContain("Weight in invested48.1%"); // 4,800 of 9,974.10
     expect(text).not.toContain("undefined");
+    expect(text).toContain("No plan yet."); // on "All accounts" the plan card shows its account's plan
     act(() => { fireEvent.click(screen.getByRole("tab", { name: "Main" })); });
     expect(document.body.textContent).toContain("No plan yet."); // a plan belongs to one account
 

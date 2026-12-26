@@ -64,7 +64,10 @@ export function Company({ id }: { id: string }) {
   const gain = portfolio.gain;
   const days = closes.get(id) ?? [];
   const values = valueHistory(trades, days);
-  const plan = plans.find((candidate) => candidate.instrumentId === id && candidate.accountId === accountId);
+  // The plan's account: the page's tab when one is chosen, else the plan card's own tab (first account by default).
+  const [planTab, setPlanTab] = useState<string>();
+  const planAccountId = accountId || (heldIn.some((account) => account.id === planTab) ? planTab! : heldIn[0]?.id ?? "");
+  const plan = plans.find((candidate) => candidate.instrumentId === id && candidate.accountId === planAccountId);
   const price = prices.find((candidate) => candidate.instrumentId === id);
   const priceCurrency = price?.currency ?? instrument?.currency ?? "";
   const avgPaid = avgBuyPrice(trades);
@@ -138,8 +141,13 @@ export function Company({ id }: { id: string }) {
           format={money}
         />
       </Card>
-      <Card title={t("Plan")}>
-        {accountId ? (
+      <Card
+        title={t("Plan")}
+        actions={!accountId && heldIn.length > 1 && (
+          <Tabs label={t("Plan for account")} value={planAccountId} onChange={setPlanTab} tabs={heldIn.map((account) => ({ id: account.id, label: account.name, content: null }))} />
+        )}
+      >
+        {planAccountId ? (
           <Stack gap={2}>
             <p>{plan?.plan || t("No plan yet.")}</p>
             <p>
@@ -152,7 +160,7 @@ export function Company({ id }: { id: string }) {
             <div><Button onClick={() => setPlanning(true)}>{t("Edit plan")}</Button></div>
           </Stack>
         ) : (
-          <p>{t("Choose an account to see or edit its plan.")}</p>
+          <p>{t("No account holds it yet.")}</p>
         )}
       </Card>
       <Card title={t("Note")}>
@@ -190,12 +198,12 @@ export function Company({ id }: { id: string }) {
         />
       )}
       {editing && <InstrumentModal record={instrument} onClose={() => setEditing(false)} />}
-      {planning && accountId && (
+      {planning && planAccountId && (
         <RecordModal
           collection="plans"
           title={`${t("Plan")}: ${instrument.ticker}`}
           record={plan}
-          initial={{ accountId, instrumentId: id }}
+          initial={{ accountId: planAccountId, instrumentId: id }}
           fields={{
             accountId: { hidden: true },
             instrumentId: { hidden: true },
