@@ -1,5 +1,5 @@
 import { t, locale } from "../i18n";
-import { Bars, Button, Card, Chip, Field, FieldRow, Heading, Level, LineChart, Meter, ResizableRow, Select, Stack, StatTile, StatTiles, Table, Toned } from "koi-ui";
+import { Bars, Button, Card, Chip, Field, FieldRow, Heading, Level, LineChart, Meter, ResizableRow, Select, SortPicker, Stack, StatTile, StatTiles, Table, Toned, type Column, type Sort } from "koi-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { convertTransactions } from "../calc/fx";
 import { computePositions } from "../calc/positions";
@@ -71,6 +71,7 @@ export function Portfolio() {
   const [planning, setPlanning] = useState<{ accountId: string; instrumentId: string; ticker: string } | null>(null);
   const [range, setRange] = useState<(typeof RANGES)[number]["label"]>("1Y");
   const { layout, setSplit, setHeight } = useLayout();
+  const [holdingsSort, setHoldingsSort] = useState<Sort>();
   const year = new Date().getFullYear();
   const tax = useTaxEstimate(year);
 
@@ -155,17 +156,43 @@ export function Portfolio() {
     const paid = `${money(row.avgCost)} ${currencyOf.get(row.accountId) ?? baseCurrency}`;
     if (!row.price) return paid;
     // The arrow glyph sits low next to digits in most phone fonts; lift it to the digits' middle.
-    return <>{paid} <span aria-hidden="true" style={{ position: "relative", top: "-0.1em" }}>→</span> {`${money(row.price.price)} ${row.price.currency}`}</>;
+    return <>{paid} <span aria-hidden="true" style={{ position: "relative", top: "-0.15em" }}>→</span> {`${money(row.price.price)} ${row.price.currency}`}</>;
   };
   const weightOf = (row: HoldingRow) => (row.weight ? <Meter share={row.weight} text={percent(row.weight)} /> : "");
 
+  const holdingColumns: Column<HoldingRow>[] = [
+    { key: "ticker", label: t("Ticker"), render: (row) => <>{riskOf(row)} {row.ticker} {row.oversold && <Chip tone="loss">{t("oversold")}</Chip>}</> },
+    { key: "account", label: t("Account") },
+    { key: "quantity", label: t("Quantity"), numeric: true, render: (row) => row.quantity.toLocaleString(locale()) },
+    { key: "avgCost", label: t("Avg cost"), numeric: true, render: (row) => money(row.avgCost) },
+    {
+      key: "price",
+      label: t("Price"),
+      numeric: true,
+      render: (row) => (row.price ? <>{`${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}`} {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>),
+    },
+    // Sorted by the value in the base currency, so shares priced in different currencies compare; shown in the price's own currency.
+    { key: "valueBase", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : `${money(row.value)} ${row.price?.currency ?? ""}`) },
+    // Value and cost can be in different currencies (a USD share bought from a PLN account), so the gain is shown in the base currency.
+    { key: "gainBase", label: t("Gain"), numeric: true, render: gainOf },
+    { key: "weight", label: t("Weight"), numeric: true, render: weightOf },
+    {
+      key: "key",
+      label: "",
+      render: (row) => (
+        <Button size="small" variant="link" onClick={(event) => { event.stopPropagation(); setPlanning({ accountId: row.accountId, instrumentId: row.instrumentId, ticker: row.ticker }); }}>{t("Plan")}</Button>
+      ),
+    },
+  ];
   const holdingsTable = (
     <Table
+      columns={holdingColumns}
+      sort={holdingsSort}
+      onSortChange={setHoldingsSort}
       rows={rows}
       rowKey={(row) => row.key}
       onRowClick={(row) => { location.hash = `company/${row.instrumentId}`; }}
       // On a phone: three short lines per holding; the plan is on the company page.
-      sortLabel={t("Sort by")}
       narrow={(row) => ({
         title: <>{riskOf(row)} {row.ticker} {warnings(row)}</>,
         subtitle: <>{row.quantity.toLocaleString(locale())} · {row.account}</>,
@@ -174,30 +201,6 @@ export function Portfolio() {
         note: weightOf(row),
         noteDetail: pricesOf(row),
       })}
-      columns={[
-        { key: "ticker", label: t("Ticker"), render: (row) => <>{riskOf(row)} {row.ticker} {row.oversold && <Chip tone="loss">{t("oversold")}</Chip>}</> },
-        { key: "account", label: t("Account") },
-        { key: "quantity", label: t("Quantity"), numeric: true, render: (row) => row.quantity.toLocaleString(locale()) },
-        { key: "avgCost", label: t("Avg cost"), numeric: true, render: (row) => money(row.avgCost) },
-        {
-          key: "price",
-          label: t("Price"),
-          numeric: true,
-          render: (row) => (row.price ? <>{`${money(row.price.price)} ${row.price.currency} · ${age(row.price.fetchedAt)}`} {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>),
-        },
-        // Sorted by the value in the base currency, so shares priced in different currencies compare; shown in the price's own currency.
-        { key: "valueBase", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : `${money(row.value)} ${row.price?.currency ?? ""}`) },
-        // Value and cost can be in different currencies (a USD share bought from a PLN account), so the gain is shown in the base currency.
-        { key: "gainBase", label: t("Gain"), numeric: true, render: gainOf },
-        { key: "weight", label: t("Weight"), numeric: true, render: weightOf },
-        {
-          key: "key",
-          label: "",
-          render: (row) => (
-            <Button size="small" variant="link" onClick={(event) => { event.stopPropagation(); setPlanning({ accountId: row.accountId, instrumentId: row.instrumentId, ticker: row.ticker }); }}>{t("Plan")}</Button>
-          ),
-        },
-      ]}
     />
   );
 
@@ -299,7 +302,7 @@ export function Portfolio() {
           {breakdowns}
         </ResizableRow>
         <ResizableRow label={t("Holdings")} height={layout.heights.holdings} onHeightChange={setHeight("holdings")}>
-          <Card title={t("Holdings")}>{holdingsTable}</Card>
+          <Card title={t("Holdings")} actions={<SortPicker columns={holdingColumns} sort={holdingsSort} onChange={setHoldingsSort} label={t("Sort by")} />}>{holdingsTable}</Card>
         </ResizableRow>
         {bondRows.length > 0 && (
           <ResizableRow label={t("Bonds")} height={layout.heights.bonds} onHeightChange={setHeight("bonds")}>
