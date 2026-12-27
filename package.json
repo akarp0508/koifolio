@@ -10,6 +10,7 @@
     "android:dev": "koi-core android dev",
     "android:build": "koi-core android build",
     "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
     "test": "vitest run"
   },
   "dependencies": {
@@ -30,8 +31,10 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "jsdom": "^31.3.0",
+    "oxlint": "^1.99.0",
     "typescript": "~7.0.2",
     "vite": "^8.3.5",
     "vitest": "^5.1.2"
-  }
+  },
+  "license": "MIT"
 }
