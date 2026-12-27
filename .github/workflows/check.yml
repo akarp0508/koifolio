@@ -1,0 +1,21 @@
+# Type-checks, lints and tests every pull request and every push to main.
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # The lock file records the GitHub dependencies (koi-core, koi-ui) by SSH; CI has no SSH key, so fetch them over https.
+      - run: git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
