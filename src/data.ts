@@ -7,7 +7,7 @@ export const accountSchema = z.object({
   name: z.string().min(1),
   currency: z.string().length(3).default("PLN"), // ISO code, one per account
   costMethod: z.enum(["average", "fifo"]).default("average"),
-  taxRate: z.number().min(0).max(100).optional(), // percent, unused until the tax batch
+  taxRate: z.number().min(0).max(100).optional(), // percent; an account without one is left out of the tax estimate
 });
 
 export const instrumentSchema = z.object({

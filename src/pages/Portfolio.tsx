@@ -5,7 +5,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { convert, convertTransactions } from "../calc/fx";
 import { computePositions } from "../calc/positions";
 import { changeOver, PERIODS, valueOverTime } from "../calc/portfolioHistory";
-import { RecordModal, useCollection, useSingle } from "../data";
+import { useCollection, useSingle } from "../data";
+import { PlanModal } from "./PlanModal";
 import { parseTags } from "../portfolio/tags";
 import { useFx } from "../fx/FxRates";
 import { breakdown, buildPortfolio } from "../portfolio/rows";
@@ -15,7 +16,6 @@ import { usePriceUpdates } from "../prices/PriceUpdates";
 import { useRuleResults } from "../portfolio/useRuleResults";
 import { useLayout } from "../portfolio/layout";
 import { useTaxEstimate } from "../portfolio/useTaxEstimate";
-
 
 // How far back the chart reaches; the period changes under it stay as they are.
 const RANGES = [
@@ -40,7 +40,7 @@ export function Portfolio() {
   const { value: settings } = useSingle("settings");
   const [accountId, setAccountId] = useState(""); // "" = all accounts
   const [tag, setTag] = useState(""); // "" = every tag
-  const [planning, setPlanning] = useState<{ accountId: string; instrumentId: string; ticker: string } | null>(null);
+  const [planning, setPlanning] = useState<{ accountId: string; instrumentId: string } | null>(null);
   const [range, setRange] = useState<(typeof RANGES)[number]["label"]>("1Y");
   const { layout, setSplit, setHeight } = useLayout("koifolio.dashboard.layout");
   const [holdingsSort, setHoldingsSort] = useState<Sort>();
@@ -69,8 +69,12 @@ export function Portfolio() {
     [transactions, rates, allAccounts, baseCurrency, settings.costFxRule],
   );
   const portfolio = buildPortfolio({ transactions, accounts, instruments, prices, plans, bonds, toBase, convertedTransactions, baseCurrency });
-  const { rows, bondRows, counted, invested, cost, gain, cash } = portfolio;
-  const attention = [...portfolio.attention, ...ruleResults.filter((result) => !result.ok).map((result) => `Rule broken: ${result.message}`)];
+  const { bondRows, counted, invested, cost, gain, cash } = portfolio;
+  const attention = [
+    ...portfolio.attention.map((item) => `${item.ticker}: ${t(item.problem)}`),
+    // The rules' own messages stay English until the rules are reworked.
+    ...ruleResults.filter((result) => !result.ok).map((result) => `${t("Rule broken")}: ${result.message}`),
+  ];
   // Net dividends received, converted at each payment's rate: part of the return besides the price gain.
   const dividends = convertedTransactions.filter((tx) => tx.type === "dividend").reduce((sum, tx) => sum + (tx.amount ?? 0) - (tx.taxWithheld ?? 0), 0);
   const withheld = convertedTransactions.filter((tx) => tx.type === "dividend").reduce((sum, tx) => sum + (tx.taxWithheld ?? 0), 0);
@@ -102,7 +106,7 @@ export function Portfolio() {
   const chartValue = (point: (typeof history)[number]) => (tag ? point.holdings : point.total);
 
   // Pieces shared by the table (desktop) and the two-line list (phone).
-  type HoldingRow = (typeof rows)[number];
+  type HoldingRow = (typeof portfolio.rows)[number] & { priceNow?: number }; // priceNow: see `rows` below
   const riskOf = (row: HoldingRow) => <RiskLevel risk={row.risk} />;
   const isStale = (row: HoldingRow) => !!row.price && isStalePrice(row.price);
   const warnings = (row: HoldingRow) => (
@@ -114,11 +118,11 @@ export function Portfolio() {
   );
   const gainOf = (row: HoldingRow) => {
     if (row.gainBase === undefined) return "";
-    const tone = toneOf(row.gainBase);
+    const rowTone = toneOf(row.gainBase);
     return (
       <>
-        <Toned tone={tone}>{`${signed(row.gainBase)} ${baseCurrency}`}</Toned>
-        {row.costBase ? <> <Chip tone={tone}>{percent(row.gainBase / row.costBase)}</Chip></> : null}
+        <Toned tone={rowTone}>{`${signed(row.gainBase)} ${baseCurrency}`}</Toned>
+        {row.costBase ? <> <Chip tone={rowTone}>{percent(row.gainBase / row.costBase)}</Chip></> : null}
       </>
     );
   };
@@ -136,6 +140,8 @@ export function Portfolio() {
     // The arrow glyph sits low next to digits in most phone fonts; lift it to the digits' middle.
     return <>{paid} <span aria-hidden="true" style={{ position: "relative", top: "-0.15em" }}>→</span> {inAccountText(row, priceNow(row))}</>;
   };
+  // Today's price as a number in the account's currency, so the Price column sorts.
+  const rows = portfolio.rows.map((row) => ({ ...row, priceNow: priceNow(row) }));
   const weightOf = (row: HoldingRow) => (row.weight ? <Meter share={row.weight} text={percent(row.weight)} /> : "");
 
   const holdingColumns: Column<HoldingRow>[] = [
@@ -144,7 +150,7 @@ export function Portfolio() {
     { key: "quantity", label: t("Quantity"), numeric: true, render: (row) => row.quantity.toLocaleString(locale()) },
     { key: "avgCost", label: t("Avg cost"), numeric: true, render: (row) => `${money(row.avgCost)} ${accountCurrency(row)}` },
     {
-      key: "price",
+      key: "priceNow",
       label: t("Price"),
       numeric: true,
       render: (row) => (row.price ? <>{`${inAccountText(row, priceNow(row))} · ${priceAge(row.price.fetchedAt)}`} {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>),
@@ -158,7 +164,7 @@ export function Portfolio() {
       key: "key",
       label: "",
       render: (row) => (
-        <Button size="small" variant="link" onClick={(event) => { event.stopPropagation(); setPlanning({ accountId: row.accountId, instrumentId: row.instrumentId, ticker: row.ticker }); }}>{t("Plan")}</Button>
+        <Button size="small" variant="link" onClick={(event) => { event.stopPropagation(); setPlanning({ accountId: row.accountId, instrumentId: row.instrumentId }); }}>{t("Plan")}</Button>
       ),
     },
   ];
@@ -318,24 +324,7 @@ export function Portfolio() {
           </ResizableRow>
         )}
       </div>
-      {planning && (
-        <RecordModal
-          collection="plans"
-          title={`Plan: ${planning.ticker} in this account`}
-          record={plans.find((entry) => entry.accountId === planning.accountId && entry.instrumentId === planning.instrumentId)}
-          initial={{ accountId: planning.accountId, instrumentId: planning.instrumentId }}
-          fields={{
-            accountId: { hidden: true },
-            instrumentId: { hidden: true },
-            plan: { long: true },
-            risk: { label: t("Risk here (overrides the company's)"), options: [{ value: "", label: t("Company's risk") }, { value: "low", label: t("low") }, { value: "medium", label: t("medium") }, { value: "high", label: t("high") }] },
-            targetPrice: { label: t("Target price") },
-            stopPrice: { label: t("Stop price") },
-            tags: { label: t("Tags (comma-separated)") },
-          }}
-          onClose={() => setPlanning(null)}
-        />
-      )}
+      {planning && <PlanModal accountId={planning.accountId} instrumentId={planning.instrumentId} onClose={() => setPlanning(null)} />}
     </Stack>
   );
 }

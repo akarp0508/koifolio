@@ -13,6 +13,7 @@ import { useLayout } from "../portfolio/layout";
 import { parseTags } from "../portfolio/tags";
 import { InstrumentModal } from "./Instruments";
 import { NoteCard } from "./NoteCard";
+import { PlanModal } from "./PlanModal";
 import { TransactionModal, useTransactionList } from "./TransactionList";
 
 // How far back the price chart looks, in days; "all" is the whole stored history.
@@ -202,24 +203,7 @@ export function Company({ id }: { id: string }) {
         />
       )}
       {editing && <InstrumentModal record={instrument} onClose={() => setEditing(false)} />}
-      {planning && accountId && (
-        <RecordModal
-          collection="plans"
-          title={`${t("Plan")}: ${instrument.ticker}`}
-          record={plan}
-          initial={{ accountId, instrumentId: id }}
-          fields={{
-            accountId: { hidden: true },
-            instrumentId: { hidden: true },
-            plan: { long: true },
-            risk: { label: t("Risk here (overrides the company's)"), options: [{ value: "", label: t("Company's risk") }, { value: "low", label: t("low") }, { value: "medium", label: t("medium") }, { value: "high", label: t("high") }] },
-            targetPrice: { label: t("Target price") },
-            stopPrice: { label: t("Stop price") },
-            tags: { label: t("Tags (comma-separated)") },
-          }}
-          onClose={() => setPlanning(false)}
-        />
-      )}
+      {planning && accountId && <PlanModal accountId={accountId} instrumentId={id} onClose={() => setPlanning(false)} />}
     </Stack>
   );
 }

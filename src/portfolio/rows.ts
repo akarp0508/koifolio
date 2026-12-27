@@ -39,7 +39,8 @@ export type Portfolio = {
   gain: number;
   cash: number;
   cashByAccount: Map<string, number>; // in the base currency
-  attention: string[];
+  /** What needs a look: a holding's ticker and the problem, as an English text the screen translates. */
+  attention: { ticker: string; problem: string }[];
 };
 
 export const STALE_AFTER_MS = 60 * 60 * 1000;
@@ -65,7 +66,7 @@ export function buildPortfolio({ transactions, accounts, instruments, prices, pl
   const instrumentOf = new Map(instruments.map((instrument) => [instrument.id, instrument]));
   const accountOf = new Map(accounts.map((account) => [account.id, account]));
   const priceOf = new Map(prices.map((price) => [price.instrumentId, price]));
-  const attention: string[] = [];
+  const attention: { ticker: string; problem: string }[] = [];
 
   const rows: Row[] = computePositions(transactions, accounts)
     .filter((position) => position.quantity > 1e-9)
@@ -79,12 +80,13 @@ export function buildPortfolio({ transactions, accounts, instruments, prices, pl
       const costToday = toBase(position.cost, account?.currency ?? baseCurrency); // cost at today's rate
       const costBase = costAtPurchase.get(`${position.accountId}|${position.instrumentId}`) ?? costToday; // cost at the rates of the purchases
       const ticker = instrument?.ticker ?? "?";
-      if (position.oversold) attention.push(`${ticker}: sold more than was held`);
-      if (price && plan?.targetPrice !== undefined && price.price >= plan.targetPrice) attention.push(`${ticker}: reached its target price`);
-      if (price && plan?.stopPrice !== undefined && price.price <= plan.stopPrice) attention.push(`${ticker}: fell to its stop price`);
-      if (!price) attention.push(`${ticker}: no price yet`);
-      else if (price.source !== "manual" && now - Date.parse(price.fetchedAt) > STALE_AFTER_MS) attention.push(`${ticker}: price is stale`);
-      else if (valueBase === undefined || costBase === undefined) attention.push(`${ticker}: no exchange rate yet`);
+      const flag = (problem: string) => attention.push({ ticker, problem });
+      if (position.oversold) flag("sold more than was held");
+      if (price && plan?.targetPrice !== undefined && price.price >= plan.targetPrice) flag("reached its target price");
+      if (price && plan?.stopPrice !== undefined && price.price <= plan.stopPrice) flag("fell to its stop price");
+      if (!price) flag("no price yet");
+      else if (price.source !== "manual" && now - Date.parse(price.fetchedAt) > STALE_AFTER_MS) flag("price is stale");
+      else if (valueBase === undefined || costBase === undefined) flag("no exchange rate yet");
       return {
         key: `${position.accountId}|${position.instrumentId}`,
         instrumentId: position.instrumentId,

@@ -47,13 +47,13 @@ export function App() {
   return (
     <KoiShell nav={<Nav page={page} />} settings={<Settings />} phoneNav="drawer">
       <Language>
-      <FxRates>
-        <PriceUpdates>
-          <HistoryUpdates>
-            {company ? <Company id={company} /> : <Page />}
-          </HistoryUpdates>
-        </PriceUpdates>
-      </FxRates>
+        <FxRates>
+          <PriceUpdates>
+            <HistoryUpdates>
+              {company ? <Company id={company} /> : <Page />}
+            </HistoryUpdates>
+          </PriceUpdates>
+        </FxRates>
       </Language>
     </KoiShell>
   );
@@ -66,6 +66,7 @@ function Language({ children }: { children: ReactNode }) {
   return <Fragment key={language}>{children}</Fragment>; // remounts the screens when the language changes
 }
 
+// The menu is drawn by the shell, outside <Language>, so it tells `t` the language itself.
 function Nav({ page }: { page: PageId }) {
   setLanguage(useLanguage());
   return <>{(Object.keys(pages) as PageId[]).map((id) => <NavItem key={id} href={`#${id}`} active={id === page}>{t(pages[id].label)}</NavItem>)}</>;
