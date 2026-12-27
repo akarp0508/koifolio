@@ -183,6 +183,25 @@ describe("screens with a made-up portfolio", () => {
     expect(document.querySelector(".koi-markdown")?.textContent).toBe("Sold all.");
   });
 
+  it("the transaction form shows the chosen type's fields, with the types in the app's words", async () => {
+    await show(<pages.Transactions />);
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "Add transaction" })); });
+    const form = within(screen.getByRole("dialog")); // the page's filters have labels like "Type" too
+    const pick = (type: string) => {
+      const select = form.getByLabelText("Type") as HTMLSelectElement;
+      act(() => { fireEvent.change(select, { target: { value: [...select.options].find((option) => option.text === type)?.value } }); });
+    };
+    expect(form.getByLabelText("Quantity")).not.toBeNull(); // a buy by default
+    expect(form.queryByLabelText("Amount")).toBeNull();
+    pick("deposit");
+    expect(form.queryByLabelText("Quantity")).toBeNull();
+    expect(form.queryByLabelText("Instrument")).toBeNull();
+    expect(form.getByLabelText("Amount")).not.toBeNull();
+    pick("dividend");
+    expect(form.getByLabelText("Gross dividend")).not.toBeNull();
+    expect(form.getByLabelText("Tax withheld")).not.toBeNull();
+  });
+
   it("Tax gives 19% of the year's realized gain", async () => {
     await show(<pages.Tax />);
     choose("Year", "2024");
