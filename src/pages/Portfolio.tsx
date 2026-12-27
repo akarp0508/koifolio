@@ -1,5 +1,6 @@
 import { t, locale } from "../i18n";
-import { Bars, Button, Card, Chip, Field, FieldRow, Heading, Level, LineChart, Meter, ResizableRow, Select, SortPicker, Stack, StatTile, StatTiles, Table, Toned, type Column, type Sort } from "koi-ui";
+import { money, percent, signed, toneOf } from "../format";
+import { Bars, Button, Card, Chip, Field, FieldRow, Heading, LineChart, Meter, ResizableRow, Select, SortPicker, Stack, StatTile, StatTiles, Table, Toned, type Column, type Sort } from "koi-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { convert, convertTransactions } from "../calc/fx";
 import { computePositions } from "../calc/positions";
@@ -7,15 +8,14 @@ import { changeOver, PERIODS, valueOverTime } from "../calc/portfolioHistory";
 import { RecordModal, useCollection, useSingle } from "../data";
 import { parseTags } from "../portfolio/tags";
 import { useFx } from "../fx/FxRates";
-import { breakdown, buildPortfolio, STALE_AFTER_MS } from "../portfolio/rows";
+import { breakdown, buildPortfolio } from "../portfolio/rows";
+import { isStalePrice, priceAge, RiskLevel } from "../portfolio/display";
 import { useCloses } from "../prices/HistoryUpdates";
 import { usePriceUpdates } from "../prices/PriceUpdates";
 import { useRuleResults } from "../portfolio/useRuleResults";
+import { useLayout } from "../portfolio/layout";
 import { useTaxEstimate } from "../portfolio/useTaxEstimate";
 
-const money = (value: number) => value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const percent = (value: number) => value.toLocaleString(locale(), { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const signed = (value: number) => `${value >= 0 ? "+" : ""}${money(value)}`;
 
 // How far back the chart reaches; the period changes under it stay as they are.
 const RANGES = [
@@ -25,34 +25,6 @@ const RANGES = [
   { label: "1Y", days: 365 },
   { label: "All", days: Infinity },
 ] as const;
-
-// The layout is kept per device, like the window size: another screen may want another one.
-// `split` is the chart's share of the top row; `heights` are row heights in pixels (absent = the default).
-type Layout = { split?: number; heights: Record<string, number | undefined> };
-const LAYOUT_KEY = "koifolio.dashboard.layout";
-function useLayout() {
-  const [layout, setLayout] = useState<Layout>(() => {
-    try { return { heights: {}, ...JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}") }; } catch { return { heights: {} }; }
-  });
-  const change = (update: (current: Layout) => Layout) => setLayout((current) => {
-    const next = update(current);
-    localStorage.setItem(LAYOUT_KEY, JSON.stringify(next));
-    return next;
-  });
-  return {
-    layout,
-    setSplit: (split: number | undefined) => change((current) => ({ ...current, split })),
-    setHeight: (row: string) => (height: number | undefined) => change((current) => ({ ...current, heights: { ...current.heights, [row]: height } })),
-  };
-}
-
-// Risk as signal bars: one bar in the gain colour for low, three in the loss colour for high.
-const RISK_LEVEL = { low: { level: 1, tone: "gain" }, medium: { level: 2, tone: "warning" }, high: { level: 3, tone: "loss" } } as const;
-
-function age(fetchedAt: string) {
-  const minutes = Math.max(0, Math.round((Date.now() - Date.parse(fetchedAt)) / 60000));
-  return minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
-}
 
 export function Portfolio() {
   const { records: allTransactions } = useCollection("transactions");
@@ -70,7 +42,7 @@ export function Portfolio() {
   const [tag, setTag] = useState(""); // "" = every tag
   const [planning, setPlanning] = useState<{ accountId: string; instrumentId: string; ticker: string } | null>(null);
   const [range, setRange] = useState<(typeof RANGES)[number]["label"]>("1Y");
-  const { layout, setSplit, setHeight } = useLayout();
+  const { layout, setSplit, setHeight } = useLayout("koifolio.dashboard.layout");
   const [holdingsSort, setHoldingsSort] = useState<Sort>();
   const [bondsSort, setBondsSort] = useState<Sort>();
   const year = new Date().getFullYear();
@@ -122,7 +94,6 @@ export function Portfolio() {
   );
 
   const tone = gain >= 0 ? "gain" : "loss";
-  const toneOf = (value: number): "gain" | "loss" => (value >= 0 ? "gain" : "loss");
   const days = RANGES.find((entry) => entry.label === range)?.days ?? Infinity;
   const latest = history[history.length - 1]?.date;
   const from = latest && days !== Infinity ? new Date(Date.parse(latest) - days * 86400000).toISOString().slice(0, 10) : "";
@@ -132,8 +103,8 @@ export function Portfolio() {
 
   // Pieces shared by the table (desktop) and the two-line list (phone).
   type HoldingRow = (typeof rows)[number];
-  const riskOf = (row: HoldingRow) => <Level {...RISK_LEVEL[row.risk]} label={`${t("Risk")}: ${t(row.risk)}`} />;
-  const isStale = (row: HoldingRow) => !!row.price && row.price.source !== "manual" && Date.now() - Date.parse(row.price.fetchedAt) > STALE_AFTER_MS;
+  const riskOf = (row: HoldingRow) => <RiskLevel risk={row.risk} />;
+  const isStale = (row: HoldingRow) => !!row.price && isStalePrice(row.price);
   const warnings = (row: HoldingRow) => (
     <>
       {!row.price && <Chip tone="warning">{t("no price")}</Chip>}
@@ -176,7 +147,7 @@ export function Portfolio() {
       key: "price",
       label: t("Price"),
       numeric: true,
-      render: (row) => (row.price ? <>{`${inAccountText(row, priceNow(row))} · ${age(row.price.fetchedAt)}`} {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>),
+      render: (row) => (row.price ? <>{`${inAccountText(row, priceNow(row))} · ${priceAge(row.price.fetchedAt)}`} {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>),
     },
     // Sorted by the value in the base currency, so holdings in different currencies compare; shown in the account's currency.
     { key: "valueBase", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : inAccountText(row, valueNow(row))) },
@@ -302,14 +273,14 @@ export function Portfolio() {
       <FieldRow>
         <Field label={t("Account")}>
           <Select value={accountId} onChange={(event) => setAccountId(event.target.value)}>
-            <option value="">{t("All accounts")}</option>
+            <option value="">{t("All|filter")}</option>
             {allAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
           </Select>
         </Field>
         {allTags.length > 0 && (
           <Field label={t("Tag")}>
             <Select value={tag} onChange={(event) => setTag(event.target.value)}>
-              <option value="">{t("All tags")}</option>
+              <option value="">{t("All|filter")}</option>
               {allTags.map((name) => <option key={name} value={name}>{name}</option>)}
             </Select>
           </Field>

@@ -92,3 +92,14 @@ export function valueBond(bond: Bond, on: string): BondValuation {
     ifRedeemedToday: redeemed * bond.quantity,
   };
 }
+
+/** Where a bond is in its term: when it matures, how much of the term has passed (0 to 1), and this year's rate. */
+export function bondTerm(bond: Bond, on: string): { matures: string; passed: number; rateNow: number | undefined } {
+  const months = BOND_SERIES[bond.series].months;
+  const matures = addMonths(bond.purchaseDate, months);
+  const passed = Math.min(1, Math.max(0, daysBetween(bond.purchaseDate, on) / daysBetween(bond.purchaseDate, matures)));
+  // The rates are one per year of the term; the last one repeats.
+  const rates = parseRates(bond.rates);
+  const year = Math.floor(Math.max(0, daysBetween(bond.purchaseDate, on)) / 365);
+  return { matures, passed, rateNow: rates[Math.min(year, rates.length - 1)] };
+}

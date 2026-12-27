@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Renders every screen with a made-up portfolio and fake answers from the price and rate servers,
 // to check the screens show the numbers the calculations give. No real data, no network.
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { testApp, type TestApp } from "koi-core/testing";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -148,22 +148,58 @@ describe("screens with a made-up portfolio", () => {
     choose("Account", "US");
     expect(document.body.textContent).toContain("Value (PLN)8,796.00"); // 4,000 held plus 4,796 cash
     expect(document.body.textContent).toContain("Cash4,796.00");
-    choose("Account", "All accounts");
+    choose("Account", "All");
     choose("Tag", "dividend");
     expect(document.body.textContent).toContain("Value (PLN)4,800.00");
     expect(document.body.textContent).not.toContain("Cash"); // cash has no tag
   });
 
-  it("Company shows the holding, its weight in the whole portfolio and its trades", async () => {
+  it("Company shows the holding, its weight, its only account and its trades", async () => {
     const text = await show(<Company id={ids.koia} />);
-    expect(text).toContain("Quantity40");
-    expect(text).toContain("Value (PLN)4,800.00");
-    expect(text).toContain("Unrealized gain796.00");
-    expect(text).toContain("Weight in invested48.1%"); // 4,800 of 9,974.10
+    expect(text).toContain("Value (PLN)4,800.0040 held");
+    expect(text).toContain("Unrealized gain+796.0019.9%");
+    expect(text).toContain("Avg cost100.00 PLN"); // bought at 100, part sold: the rest still cost 100 each
+    expect(text).toContain("+1,098.00 PLN"); // the sale, in the Transactions look
+    expect(document.querySelectorAll(".koi-candle-up, .koi-candle-down").length).toBeGreaterThan(1);
+    expect(text).toContain("Weight in invested80.3%"); // held in Main only, so its share of Main: 4,800 of 5,974.10
     expect(text).not.toContain("undefined");
-    act(() => { fireEvent.click(screen.getByRole("tab", { name: "Main" })); });
-    expect(document.body.textContent).toContain("No plan yet."); // a plan belongs to one account
+    // Held in one account only: its tab is the only one, so the plan (one account's) shows right away.
+    expect(within(screen.getByRole("tablist", { name: "Account" })).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Main"]);
+    expect(text).toContain("No plan yet.");
 
+  });
+
+  it("Company shows the note as Markdown and edits it as plain text in a modal", async () => {
+    await data.documents("notes").create({ id: ids.koia, title: "KOIA", body: "## Plan\n\n- buy below **90**" });
+    await show(<Company id={ids.koia} />);
+    expect(document.querySelector(".koi-markdown h2")?.textContent).toBe("Plan");
+    expect(document.querySelector(".koi-markdown strong")?.textContent).toBe("90");
+    act(() => { fireEvent.click(screen.getAllByRole("button", { name: "Edit" }).at(-1)!); }); // the note's Edit, after the company's
+    const box = screen.getByLabelText("Note (Markdown)") as HTMLTextAreaElement;
+    expect(box.value).toBe("## Plan\n\n- buy below **90**");
+    act(() => { fireEvent.change(box, { target: { value: "Sold **all**." } }); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
+    for (let round = 0; round < 5; round++) await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(document.querySelector(".koi-markdown")?.textContent).toBe("Sold all.");
+  });
+
+  it("the transaction form shows the chosen type's fields, with the types in the app's words", async () => {
+    await show(<pages.Transactions />);
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "Add transaction" })); });
+    const form = within(screen.getByRole("dialog")); // the page's filters have labels like "Type" too
+    const pick = (type: string) => {
+      const select = form.getByLabelText("Type") as HTMLSelectElement;
+      act(() => { fireEvent.change(select, { target: { value: [...select.options].find((option) => option.text === type)?.value } }); });
+    };
+    expect(form.getByLabelText("Quantity")).not.toBeNull(); // a buy by default
+    expect(form.queryByLabelText("Amount")).toBeNull();
+    pick("deposit");
+    expect(form.queryByLabelText("Quantity")).toBeNull();
+    expect(form.queryByLabelText("Instrument")).toBeNull();
+    expect(form.getByLabelText("Amount")).not.toBeNull();
+    pick("dividend");
+    expect(form.getByLabelText("Gross dividend")).not.toBeNull();
+    expect(form.getByLabelText("Tax withheld")).not.toBeNull();
   });
 
   it("Tax gives 19% of the year's realized gain", async () => {
@@ -172,10 +208,27 @@ describe("screens with a made-up portfolio", () => {
     expect(document.body.textContent).toContain("Tax on sales (PLN)18.43"); // 19% of 1,098 - 1,001 = 97
   });
 
+  it("Transactions shows the cash each one moved, and filters", async () => {
+    const text = await show(<pages.Transactions />);
+    expect(text).not.toContain("undefined");
+    expect(text).toContain("-5,005.00 PLN"); // buy KOIA 50 at 100, fee 5
+    expect(text).toContain("+162.00 PLN"); // dividend 200 less 38 tax
+    expect(text).toContain("-801.00 USD"); // the US account's buy, in its own currency
+    expect(document.querySelector('td a[href^="#company/"]')).not.toBeNull(); // the ticker opens the company
+    choose("Type", "dividend");
+    expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
+  });
+
+  it("Instruments shows each one's price and what's held, and filters", async () => {
+    const text = await show(<pages.Instruments />);
+    expect(text).toContain("50.00 USD"); // KOIB's price, in the currency the price fetch found
+    expect(document.querySelector('[aria-label="Risk: high"]')).not.toBeNull(); // KOIB's signal bars
+    expect(document.querySelector("td .koi-chip")?.textContent).toBe("dividend"); // KOIA's tag as a chip
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "koi b" } });
+    expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
+  });
+
   it("the other screens list the made-up data", async () => {
-    expect(await show(<pages.Transactions />)).not.toContain("undefined");
-    cleanup();
-    expect(await show(<pages.Instruments />)).toContain("KOIBKoi BTechhighUSD"); // currency found by the price fetch
     cleanup();
     expect(await show(<pages.Rules />)).toContain("fail");
     cleanup();

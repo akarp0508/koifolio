@@ -1,8 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Close } from "../calc/positions";
 import { useCollection, useSeries } from "../data";
 import { bankier } from "./bankier";
-import type { HistoryProvider } from "./provider";
+import type { DayPrice, HistoryProvider } from "./provider";
 
 const RECHECK_DAYS = 7; // the source may correct the last days
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -12,14 +11,14 @@ const SLACK_DAYS = 5; // a gap this short at the start is just weekends and holi
 const today = () => new Date().toISOString().slice(0, 10);
 const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
 
-const HistoryContext = createContext<Map<string, Close[]>>(new Map());
-/** The stored daily closes by instrument id. */
+const HistoryContext = createContext<Map<string, DayPrice[]>>(new Map());
+/** The stored daily prices (open, high, low, close) by instrument id. */
 export const useCloses = () => useContext(HistoryContext);
 
 /** Keeps the daily history of every instrument that has a price symbol, and shares the closes with the screens. */
 export function HistoryUpdates({ children, provider = bankier }: { children: ReactNode; provider?: HistoryProvider }) {
   const { records: instruments } = useCollection("instruments");
-  const [closes, setCloses] = useState<Map<string, Close[]>>(new Map());
+  const [closes, setCloses] = useState<Map<string, DayPrice[]>>(new Map());
   const value = useMemo(() => closes, [closes]);
   return (
     <HistoryContext.Provider value={value}>
@@ -38,7 +37,7 @@ export function HistoryUpdates({ children, provider = bankier }: { children: Rea
   );
 }
 
-function InstrumentHistory({ instrumentId, symbol, isin, provider, publish }: { instrumentId: string; symbol: string; isin?: string; provider: HistoryProvider; publish: (closes: Close[]) => void }) {
+function InstrumentHistory({ instrumentId, symbol, isin, provider, publish }: { instrumentId: string; symbol: string; isin?: string; provider: HistoryProvider; publish: (days: DayPrice[]) => void }) {
   const { records: transactions } = useCollection("transactions");
   const { points, add, loading } = useSeries("history", instrumentId);
   const firstStored = points[0]?.date;

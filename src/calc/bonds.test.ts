@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterEarlyFee, valuePerBond, valueSimple } from "./bonds";
+import { afterEarlyFee, bondTerm, valuePerBond, valueSimple, type Bond } from "./bonds";
 
 describe("bond value", () => {
   it("accrues on actual days within the first year", () => {
@@ -26,4 +26,14 @@ describe("simple interest bonds", () => {
     expect(valueSimple("2026-01-01", 3, 5, "2026-02-01")).toBeCloseTo(100 * (1 + 0.05 * (31 / 365)), 2);
     expect(valueSimple("2026-01-01", 3, 5, "2030-01-01")).toBe(valueSimple("2026-01-01", 3, 5, "2026-04-01"));
   });
+});
+
+it("bondTerm gives the maturity, the share of the term passed and this year's rate (the last one repeats)", () => {
+  const bond: Bond = { id: "b", series: "TOS", accountId: "a", quantity: 1, purchaseDate: "2025-08-29", rates: "5.4", affectsBalance: false };
+  expect(bondTerm(bond, "2027-02-28")).toMatchObject({ matures: "2028-08-29", rateNow: 5.4 });
+  expect(bondTerm(bond, "2027-02-28").passed).toBeCloseTo(0.5, 1);
+  const edo: Bond = { id: "e", series: "EDO", accountId: "a", quantity: 1, purchaseDate: "2024-01-15", rates: "6.8,5", affectsBalance: true };
+  expect(bondTerm(edo, "2024-06-01").rateNow).toBe(6.8);
+  expect(bondTerm(edo, "2026-12-24").rateNow).toBe(5);
+  expect(bondTerm(edo, "2040-01-01").passed).toBe(1);
 });

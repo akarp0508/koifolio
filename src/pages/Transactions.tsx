@@ -1,7 +1,8 @@
 import { t } from "../i18n";
-import { Button, Heading, Table } from "koi-ui";
+import { Button, Field, FieldRow, Heading, Select, SortPicker, Table, type Sort } from "koi-ui";
 import { useState } from "react";
-import { RecordModal, useCollection } from "../data";
+import { useCollection } from "../data";
+import { TransactionModal, TYPES, useTransactionList } from "./TransactionList";
 
 type Editing = { id: string } | "new" | null;
 
@@ -11,54 +12,52 @@ export function Transactions() {
   const { records: instruments } = useCollection("instruments");
   const [editing, setEditing] = useState<Editing>(null);
   const edited = transactions.find((transaction) => editing !== "new" && transaction.id === editing?.id);
-
-  const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
-  const instrumentTickers = new Map(instruments.map((instrument) => [instrument.id, instrument.ticker]));
-  const accountChoices = accounts.map((account) => ({ value: account.id, label: account.name }));
-  const instrumentChoices = instruments.map((instrument) => ({ value: instrument.id, label: instrument.ticker }));
-  const rows = [...transactions].sort((a, b) => b.date.localeCompare(a.date));
+  const [accountFilter, setAccountFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [instrumentFilter, setInstrumentFilter] = useState("");
+  const [sort, setSort] = useState<Sort>();
+  const { rows, columns, narrow } = useTransactionList(
+    transactions.filter((tx) => (!accountFilter || tx.accountId === accountFilter) && (!typeFilter || tx.type === typeFilter) && (!instrumentFilter || tx.instrumentId === instrumentFilter)),
+  );
 
   return (
     <>
-      <Heading level={1} actions={<Button variant="primary" onClick={() => setEditing("new")}>{t("Add transaction")}</Button>}>
+      <Heading
+        level={1}
+        actions={<><SortPicker columns={columns} sort={sort} onChange={setSort} label={t("Sort by")} /><Button variant="primary" icon="+" onClick={() => setEditing("new")}>{t("Add transaction")}</Button></>}
+      >
         {t("Transactions")}
       </Heading>
+      <FieldRow>
+        <Field label={t("Account")}>
+          <Select value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}>
+            <option value="">{t("All|filter")}</option>
+            {accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+          </Select>
+        </Field>
+        <Field label={t("Type")}>
+          <Select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+            <option value="">{t("All|filter")}</option>
+            {TYPES.map((type) => <option key={type} value={type}>{t(type)}</option>)}
+          </Select>
+        </Field>
+        <Field label={t("Instrument")}>
+          <Select value={instrumentFilter} onChange={(event) => setInstrumentFilter(event.target.value)}>
+            <option value="">{t("All|filter")}</option>
+            {[...instruments].sort((a, b) => a.ticker.localeCompare(b.ticker)).map((instrument) => <option key={instrument.id} value={instrument.id}>{instrument.ticker}</option>)}
+          </Select>
+        </Field>
+      </FieldRow>
       <Table
         rows={rows}
-        rowKey={(transaction) => transaction.id}
-        onRowClick={(transaction) => setEditing({ id: transaction.id })}
-        columns={[
-          { key: "date", label: t("Date") },
-          { key: "type", label: t("Type"), render: (transaction) => t(transaction.type) },
-          { key: "accountId", label: t("Account"), render: (t) => accountNames.get(t.accountId) ?? "?" },
-          { key: "instrumentId", label: t("Instrument"), render: (t) => (t.instrumentId ? instrumentTickers.get(t.instrumentId) ?? "?" : "") },
-          { key: "quantity", label: t("Quantity"), numeric: true, render: (transaction) => transaction.quantity ?? "" },
-          { key: "unitPrice", label: t("Unit price"), numeric: true, render: (transaction) => transaction.unitPrice ?? "" },
-          { key: "fee", label: t("Fee"), numeric: true, render: (transaction) => transaction.fee ?? "" },
-          { key: "amount", label: t("Amount"), numeric: true, render: (transaction) => transaction.amount ?? "" },
-        ]}
+        rowKey={(tx) => tx.id}
+        onRowClick={(tx) => setEditing({ id: tx.id })}
+        columns={columns}
+        sort={sort}
+        onSortChange={setSort}
+        narrow={narrow}
       />
-      {editing && (
-        <RecordModal
-          collection="transactions"
-          title={edited ? t("Edit transaction") : t("New transaction")}
-          record={edited}
-          initial={{ date: new Date().toISOString().slice(0, 10), type: "buy" }}
-          fields={{
-            type: { label: t("Type") },
-            date: { label: t("Date (YYYY-MM-DD)") },
-            accountId: { label: t("Account"), options: accountChoices },
-            instrumentId: { label: t("Instrument (buy, sell, dividend, split)"), options: instrumentChoices },
-            quantity: { label: t("Quantity (buy, sell)") },
-            unitPrice: { label: t("Unit price (buy, sell)") },
-            fee: { label: t("Fee (buy, sell)") },
-            amount: { label: t("Amount (dividend gross, deposit, withdrawal, fee, opening balance)") },
-            taxWithheld: { label: t("Tax withheld (dividend)") },
-            ratio: { label: t("Split ratio (shares after per share before, e.g. 10 for 1:10)") },
-          }}
-          onClose={() => setEditing(null)}
-        />
-      )}
+      {editing && <TransactionModal record={edited} onClose={() => setEditing(null)} />}
     </>
   );
 }
