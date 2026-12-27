@@ -139,8 +139,19 @@ describe("screens with a made-up portfolio", () => {
     expect(document.querySelectorAll("td .koi-meter")).toHaveLength(2); // a weight bar per holding
     expect(document.querySelectorAll(".koi-list li")).toHaveLength(3); // the phone lists: two holdings and the bond
     expect(text).toContain("+174.10 PLN"); // the bond's interest, coloured, in its account's currency
-    expect(document.querySelector('.koi-list [aria-label="Risk: low"]')).not.toBeNull(); // KOIA's signal bars // chart with breakdowns, holdings, bonds
+    expect(document.querySelector('.koi-list [aria-label="Risk: low"]')).not.toBeNull(); // KOIA's signal bars
+    expect(text).toContain("Rule broken: KOIA is 24.0%"); // in the attention list
     expect(text).not.toContain("undefined");
+  });
+
+  it("the holdings sort by today's price", async () => {
+    await show(<pages.Portfolio />);
+    const holdings = () => [...document.querySelectorAll("tbody")[0].querySelectorAll("tr")].map((row) => row.cells[0].textContent?.trim());
+    const header = [...document.querySelectorAll("th")].find((cell) => cell.textContent?.startsWith("Price"))!;
+    act(() => { fireEvent.click(header.querySelector("button") ?? header); });
+    expect(holdings()).toEqual(["KOIB", "KOIA"]); // 50 USD, then 120 PLN (each in its account's currency)
+    act(() => { fireEvent.click(header.querySelector("button") ?? header); });
+    expect(holdings()).toEqual(["KOIA", "KOIB"]);
   });
 
   it("Portfolio filters by account and by tag", async () => {

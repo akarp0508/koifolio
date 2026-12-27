@@ -24,3 +24,19 @@ test("a USD share bought from a PLN account has its gain in PLN, not USD value m
   expect(portfolio.rows[0].gainBase).toBe(200); // 3,200 PLN worth - 3,000 PLN paid
   expect(portfolio.gain).toBe(200);
 });
+
+test("what needs attention comes as the ticker and an English problem the screen translates", () => {
+  const account = { id: "a", name: "Main", currency: "PLN", costMethod: "average" as const };
+  const portfolio = buildPortfolio({
+    transactions: [{ id: "t1", type: "buy", date: "2026-01-05", accountId: "a", instrumentId: "x", quantity: 1, unitPrice: 10, fee: 0 }],
+    convertedTransactions: [],
+    accounts: [account],
+    instruments: [{ id: "x", ticker: "XYZ", sector: "", risk: "low" }],
+    prices: [],
+    plans: [],
+    bonds: [],
+    toBase: (amount) => amount,
+    baseCurrency: "PLN",
+  });
+  expect(portfolio.attention).toEqual([{ ticker: "XYZ", problem: "no price yet" }]);
+});
