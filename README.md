@@ -44,6 +44,12 @@ npm run android:dev                                         # on a phone connect
 npm run android:build -- --apk --debug --target aarch64     # a standalone APK
 ```
 
+## Releases
+
+Pushing a tag like `v0.1.0` runs the Release workflow: it builds Linux (AppImage, .deb, .rpm), Windows (.msi, .exe), macOS (.dmg) and Android (.apk) and puts them in a draft GitHub release, to check and publish by hand. Run by hand from the Actions tab, it only builds and keeps the files on the run. The version comes from `package.json`.
+
+The Android APK is signed with the app's release key from the repository secrets: `KOI_ANDROID_KEYSTORE_BASE64` (the keystore, base64), `KOI_ANDROID_KEYSTORE_PASSWORD`, `KOI_ANDROID_KEY_ALIAS` and `KOI_ANDROID_KEY_PASSWORD`. Every update must be signed with the same key. The desktop builds are not code-signed yet, so Windows and macOS warn before the first start.
+
 ## License
 
 [MIT](LICENSE)
