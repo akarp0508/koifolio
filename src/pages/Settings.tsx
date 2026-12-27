@@ -26,12 +26,6 @@ export function Settings() {
           <option value="transaction_date">{t("Rate of the trade date")}</option>
         </Select>
       </Field>
-      <Field label={t("Language")}>
-        <Select value={settings.language} onChange={(event) => void update({ language: event.target.value })}>
-          <option value="en">English</option>
-          <option value="pl">Polski</option>
-        </Select>
-      </Field>
     </Stack>
   );
 }
