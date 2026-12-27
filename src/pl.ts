@@ -53,7 +53,6 @@ export const pl: Record<string, string> = {
   Rules: "Reguły",
   Accounts: "Konta",
   Settings: "Ustawienia",
-  Language: "Język",
   Account: "Konto",
   "Add account": "Dodaj konto",
   "Add bonds": "Dodaj obligacje",

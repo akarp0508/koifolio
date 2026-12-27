@@ -53,7 +53,6 @@ export const priceSchema = z.object({
 
 export const settingsSchema = z.object({
   baseCurrency: z.string().length(3).default("PLN"),
-  language: z.string().default("en"),
   // Which rate converts a trade: the last published before it (the Polish tax rule) or the one of its date.
   costFxRule: z.enum(["previous_publication", "transaction_date"]).default("previous_publication"),
 });
@@ -119,6 +118,7 @@ export const app = createKoiApp({
   id: "dev.koi.koifolio", // the app id on the system and in app stores
   window: { width: 1100, height: 720 },
   network: true, // prices come from bankier
+  languages: ["pl"], // the language comes from koi-core's settings (all apps, or this app's own)
   collections,
   about:
     "A local portfolio tracker. Accounts hold transactions (buy, sell, dividend, deposit, withdrawal, fee, opening balance) that point to instruments by id. " +
@@ -126,4 +126,4 @@ export const app = createKoiApp({
   tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", plans: "write", rules: "write", bonds: "write", prices: false, settings: false, history: false, fx: false },
 });
 
-export const { start, KoiShell, useCollection, useSingle, useDocuments, useSeries, RecordModal, fetch } = app;
+export const { start, KoiShell, useCollection, useSingle, useDocuments, useSeries, useLanguage, RecordModal, fetch } = app;
