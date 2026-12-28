@@ -107,6 +107,7 @@ export const eventSchema = z
     endDate: z.iso.date().optional(),
     title: z.string().min(1),
     instrumentId: z.string().default(""),
+    importance: z.enum(["normal", "important", "very_important"]).default("normal"),
     note: z.string().default(""),
   })
   .refine((event) => !event.endDate || event.endDate >= event.date, { path: ["endDate"], error: () => t("The end is before the start") });
@@ -123,7 +124,8 @@ export const collections = {
   plans: records(planSchema),
   rules: records(ruleSchema),
   bonds: records(bondSchema),
-  events: records(eventSchema),
+  // Version 2 dropped "minor" importance: those events are normal now.
+  events: records(eventSchema, { version: 2, migrate: { 2: (old) => ({ ...old, importance: old.importance === "minor" ? "normal" : old.importance }) } }),
 };
 
 export const app = createKoiApp({
