@@ -14,6 +14,7 @@ import { useLayout } from "../portfolio/layout";
 import { parseTags } from "../portfolio/tags";
 import { InstrumentModal } from "./Instruments";
 import { NoteCard } from "./NoteCard";
+import { EventsCard } from "./Events";
 import { PlanModal } from "./PlanModal";
 import { TransactionModal, useTransactionList } from "./TransactionList";
 
@@ -190,6 +191,7 @@ export function Company({ id }: { id: string }) {
         </Card>
       )}
       <NoteCard instrumentId={id} title={instrument.ticker} />
+      <EventsCard instrumentId={id} />
       <Card
         title={t("Trades")}
         actions={<><SortPicker columns={tradeList.columns} sort={tradesSort} onChange={setTradesSort} label={t("Sort by")} /><Button variant="primary" icon="+" onClick={() => setAddingTrade(true)}>{t("Add transaction")}</Button></>}
