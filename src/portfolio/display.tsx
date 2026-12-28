@@ -1,4 +1,4 @@
-import { Level } from "koi-ui";
+import { Chip, Level } from "koi-ui";
 import { t } from "../i18n";
 import { STALE_AFTER_MS } from "./rows";
 
@@ -21,3 +21,8 @@ export function priceAge(fetchedAt: string) {
 
 /** A fetched price older than the refresh interval; a manual price never goes stale. */
 export const isStalePrice = (price: Price) => price.source !== "manual" && Date.now() - Date.parse(price.fetchedAt) > STALE_AFTER_MS;
+
+/** A price's age as a chip: grey, or orange once the price is stale. */
+export function PriceAge({ price }: { price: Price }) {
+  return <Chip tone={isStalePrice(price) ? "warning" : "neutral"}>{priceAge(price.fetchedAt)}</Chip>;
+}

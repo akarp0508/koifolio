@@ -4,7 +4,7 @@ import { useState } from "react";
 import { computePositions } from "../calc/positions";
 import { RecordModal, useCollection } from "../data";
 import { money } from "../format";
-import { isStalePrice, priceAge, RiskLevel } from "../portfolio/display";
+import { PriceAge, RiskLevel } from "../portfolio/display";
 import { parseTags } from "../portfolio/tags";
 
 type Editing = { id: string } | "new" | null;
@@ -45,7 +45,7 @@ export function Instruments() {
 
   const tagsOf = (row: Row) => parseTags(row.tags).map((tag) => <Chip key={tag}>{tag}</Chip>);
   const priceText = (row: Row) => (row.price ? `${money(row.price.price)} ${row.price.currency}` : "");
-  const ageOf = (row: Row) => (row.price ? <>{priceAge(row.price.fetchedAt)} {isStalePrice(row.price) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>);
+  const ageOf = (row: Row) => (row.price ? <PriceAge price={row.price} /> : <Chip tone="warning">{t("no price")}</Chip>);
   const heldText = (row: Row) => (row.held > 1e-9 ? row.held.toLocaleString(locale()) : "");
   const valueText = (row: Row) => (row.value !== undefined && row.price ? `${money(row.value)} ${row.price.currency}` : "");
 
@@ -86,14 +86,15 @@ export function Instruments() {
         columns={columns}
         sort={sort}
         onSortChange={setSort}
-        // On a phone: risk, ticker and tags with the price; the name with what's held; the sector with the price's age.
+        // On a phone: risk, ticker and tags with the holding's value; the name with what's held;
+        // the sector with the price and its age, so the price always sits in the same place.
         narrow={(row) => ({
           title: <><RiskLevel risk={row.risk} /> {row.ticker} {tagsOf(row)}</>,
-          value: priceText(row),
+          value: valueText(row),
           subtitle: row.name,
           detail: heldText(row) && `${heldText(row)} ${t("held")}`,
           note: row.sector,
-          noteDetail: ageOf(row),
+          noteDetail: <>{priceText(row)} {ageOf(row)}</>,
         })}
       />
       {editing && <InstrumentModal record={edited} onClose={() => setEditing(null)} />}

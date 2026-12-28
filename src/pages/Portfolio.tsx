@@ -10,7 +10,7 @@ import { PlanModal } from "./PlanModal";
 import { parseTags } from "../portfolio/tags";
 import { useFx } from "../fx/FxRates";
 import { breakdown, buildPortfolio } from "../portfolio/rows";
-import { isStalePrice, priceAge, RiskLevel } from "../portfolio/display";
+import { isStalePrice, PriceAge, RiskLevel } from "../portfolio/display";
 import { useCloses } from "../prices/HistoryUpdates";
 import { usePriceUpdates } from "../prices/PriceUpdates";
 import { useRuleResults } from "../portfolio/useRuleResults";
@@ -153,7 +153,7 @@ export function Portfolio() {
       key: "priceNow",
       label: t("Price"),
       numeric: true,
-      render: (row) => (row.price ? <>{`${inAccountText(row, priceNow(row))} · ${priceAge(row.price.fetchedAt)}`} {isStale(row) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>),
+      render: (row) => (row.price ? <>{inAccountText(row, priceNow(row))} <PriceAge price={row.price} /></> : <Chip tone="warning">{t("no price")}</Chip>),
     },
     // Sorted by the value in the base currency, so holdings in different currencies compare; shown in the account's currency.
     { key: "valueBase", label: t("Value"), numeric: true, render: (row) => (row.value === undefined ? "" : inAccountText(row, valueNow(row))) },
