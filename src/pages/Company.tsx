@@ -1,6 +1,6 @@
 import { t, locale } from "../i18n";
 import { axisNumber, money, percent, signed, toneOf } from "../format";
-import { Button, CandleChart, Card, Chip, Heading, LineChart, ResizableRow, SortPicker, Stack, StatTile, StatTiles, Table, Tabs, type Sort } from "koi-ui";
+import { Button, CandleChart, Card, Chip, Heading, LineChart, ResizableRow, SortPicker, Stack, StatStrip, StatTile, StatTiles, Table, Tabs, type Sort } from "koi-ui";
 import { useEffect, useMemo, useState } from "react";
 import { convertTransactions } from "../calc/fx";
 import { avgBuyPrice, valueHistory } from "../calc/positions";
@@ -8,6 +8,7 @@ import { RecordModal, useCollection, useSingle } from "../data";
 import { useFx } from "../fx/FxRates";
 import { buildPortfolio } from "../portfolio/rows";
 import { useCloses, useFullHistory } from "../prices/HistoryUpdates";
+import { changeOver } from "../calc/portfolioHistory";
 import { isStalePrice, priceAge, RiskLevel } from "../portfolio/display";
 import { useLayout } from "../portfolio/layout";
 import { parseTags } from "../portfolio/tags";
@@ -18,6 +19,9 @@ import { TransactionModal, useTransactionList } from "./TransactionList";
 
 // How far back the price chart looks, in days; "all" is the whole stored history.
 const RANGES = [{ id: "1M", days: 31 }, { id: "3M", days: 92 }, { id: "1Y", days: 366 }, { id: "3Y", days: 3 * 366 }, { id: "5Y", days: 5 * 366 }, { id: "all", days: Infinity }];
+// The stock's price change over these periods, in a strip under its chart.
+const RETURN_PERIODS = [{ label: "3M", days: 91 }, { label: "6M", days: 182 }, { label: "1Y", days: 365 }, { label: "3Y", days: 1096 }, { label: "5Y", days: 1826 }];
+
 // "" for "all": every date sorts after it (and Infinity days back is no valid date).
 const daysAgo = (days: number) => (days === Infinity ? "" : new Date(Date.now() - days * 86400000).toISOString().slice(0, 10));
 
@@ -68,6 +72,7 @@ export function Company({ id }: { id: string }) {
   const value = portfolio.counted.reduce((sum, row) => sum + (row.valueBase ?? 0), 0);
   const gain = portfolio.gain;
   const days = closes.get(id) ?? [];
+  const closeHistory = useMemo(() => days.map((day) => ({ date: day.date, total: day.close })), [days]); // for the returns under the chart
   const values = valueHistory(trades, days);
   const plan = plans.find((candidate) => candidate.instrumentId === id && candidate.accountId === accountId);
   const price = prices.find((candidate) => candidate.instrumentId === id);
@@ -140,6 +145,13 @@ export function Company({ id }: { id: string }) {
               reference={avgPaid === undefined ? undefined : { value: avgPaid, name: t("Avg cost") }}
               names={{ open: t("Open"), high: t("High"), low: t("Low"), close: t("Close") }}
               fill
+            />
+            <StatStrip
+              label={t("Price change")}
+              items={RETURN_PERIODS.map(({ label, days: periodDays }) => {
+                const change = changeOver(closeHistory, periodDays);
+                return { label, value: change ? `${change.ratio >= 0 ? "+" : ""}${percent(change.ratio)}` : "–", tone: change ? toneOf(change.ratio) : undefined };
+              })}
             />
           </Stack>
         </Card>

@@ -6,16 +6,18 @@ import type { DayPrice, HistoryProvider } from "./provider";
 const RECHECK_DAYS = 7; // the source may correct the last days
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 const HISTORY_YEARS = 5; // every instrument keeps at least this much, held or not
+const MARGIN_DAYS = 7; // a little more, so a 5-year return has a price to start from
 const SLACK_DAYS = 5; // a gap this short at the start is just weekends and holidays with no trading
 const EARLIEST = "1970-01-02"; // "everything the source has": it starts its own history much later
 
 const today = () => new Date().toISOString().slice(0, 10);
 const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
 
-/** The first day of history an instrument should have: five years back, or its first trade if that is older. */
+/** The first day of history an instrument should have: five years (and a week) back, or its first trade if that is older. */
 export function historyStart(firstTrade: string | undefined, now = today()) {
   const date = new Date(`${now}T00:00:00Z`);
   date.setUTCFullYear(date.getUTCFullYear() - HISTORY_YEARS); // 29 February rolls to 1 March
+  date.setUTCDate(date.getUTCDate() - MARGIN_DAYS);
   const yearsBack = date.toISOString().slice(0, 10);
   return firstTrade && firstTrade < yearsBack ? firstTrade : yearsBack;
 }

@@ -86,8 +86,11 @@ export const PERIODS = [
   { label: "1Y", days: 365 },
 ] as const;
 
-/** The change from the last point on or before `days` days earlier to the latest point, or undefined when the history is shorter. */
-export function changeOver(points: ValuePoint[], days: number): { amount: number; ratio: number } | undefined {
+/**
+ * The change from the last point on or before `days` days earlier to the latest point, or undefined when the history is shorter.
+ * Any dated values work, e.g. a stock's closes as `total`.
+ */
+export function changeOver(points: { date: string; total: number }[], days: number): { amount: number; ratio: number } | undefined {
   const latest = points[points.length - 1];
   if (!latest) return undefined;
   const cutoff = new Date(Date.parse(latest.date) - days * 86400000).toISOString().slice(0, 10);
