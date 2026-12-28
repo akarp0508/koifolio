@@ -1,5 +1,5 @@
 import { t, locale } from "../i18n";
-import { money, percent, signed, toneOf } from "../format";
+import { axisNumber, money, percent, signed, toneOf } from "../format";
 import { Bars, Button, Card, Chip, Field, FieldRow, Heading, LineChart, Meter, ResizableRow, Select, SortPicker, Stack, StatTile, StatTiles, Table, Toned, type Column, type Sort } from "koi-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { convert, convertTransactions } from "../calc/fx";
@@ -206,6 +206,8 @@ export function Portfolio() {
           reference={tag ? undefined : shown.map((point) => ({ x: point.date, y: point.paidIn }))}
           names={{ line: t("value"), reference: t("what you paid in"), difference: t("gain") }}
           format={(value) => money(value)}
+          tickFormat={axisNumber}
+          fromZero
         />
         <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
           {PERIODS.map(({ label, days: periodDays }) => {

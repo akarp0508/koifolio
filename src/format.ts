@@ -3,6 +3,9 @@ import { locale } from "./i18n";
 /** An amount with two decimals, in the interface's language (e.g. "9 974,10" in Polish). */
 export const money = (value: number) => value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** A chart axis value: round steps, so no trailing zeros ("2 000", "62.5"). */
+export const axisNumber = (value: number) => value.toLocaleString(locale(), { maximumFractionDigits: 2 });
+
 /** A share as a percentage with one decimal (0.215 → "21.5%"). */
 export const percent = (value: number) => value.toLocaleString(locale(), { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
