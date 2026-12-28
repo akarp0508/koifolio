@@ -66,6 +66,7 @@ const pages = {
   Tax: (await import("./pages/Tax")).Tax,
   Bonds: (await import("./pages/Bonds")).Bonds,
   Rules: (await import("./pages/Rules")).Rules,
+  Events: (await import("./pages/Events")).Events,
   Settings: (await import("./pages/Settings")).Settings,
 };
 const { Company } = await import("./pages/Company");
@@ -197,6 +198,23 @@ describe("screens with a made-up portfolio", () => {
     expect(firstDay()).toBe("2015-01-01"); // "All" fetched the rest, as far back as the source goes
   });
 
+  it("Events lists upcoming events soonest first, then past ones, and opens one with its note", async () => {
+    const events = data.records("events");
+    await events.create({ date: "2027-02-03", title: "Rate decision", instrumentId: "", note: "" });
+    await events.create({ date: "2027-01-15", title: "Results", instrumentId: ids.koia, note: "Watch the margin" });
+    await events.create({ date: "2026-12-10", title: "Dividend", instrumentId: ids.koia, note: "" });
+    await events.create({ date: "2026-12-20", endDate: "2026-12-28", title: "Subscription", instrumentId: "", note: "" }); // started, not over
+    // Only real days, and an end that isn't before the start, also for agents.
+    await expect(events.create({ date: "2027-02-30", title: "No such day", instrumentId: "", note: "" })).rejects.toThrow();
+    await expect(events.create({ date: "2027-03-02", endDate: "2027-03-01", title: "Backwards", instrumentId: "", note: "" })).rejects.toThrow();
+    await show(<pages.Events />);
+    const sections = [...document.querySelectorAll("tbody")].map((body) => [...body.querySelectorAll("tr")].map((row) => row.textContent));
+    expect(sections).toEqual([["20/12/2026 – 28/12/2026Subscription", "15/01/2027KOIAResults", "03/02/2027Rate decision"], ["10/12/2026KOIADividend"]]); // dates in the language's form
+    expect(document.body.textContent).not.toContain("Watch the margin"); // the note shows only when the event is opened
+    act(() => { fireEvent.click(screen.getAllByText("Results")[0]); });
+    expect((screen.getByLabelText("Note") as HTMLTextAreaElement).value).toBe("Watch the margin");
+  });
+
   it("Company shows the note as Markdown and edits it as plain text in a modal", async () => {
     await data.documents("notes").create({ id: ids.koia, title: "KOIA", body: "## Plan\n\n- buy below **90**" });
     await show(<Company id={ids.koia} />);
@@ -260,7 +278,7 @@ describe("screens with a made-up portfolio", () => {
     cleanup();
     expect(await show(<pages.Rules />)).toContain("fail");
     cleanup();
-    expect(await show(<pages.Bonds />)).toContain("EDOMain102024-01-15");
+    expect(await show(<pages.Bonds />)).toContain("EDOMain1015/01/2024");
     for (const Page of [pages.Accounts, pages.Settings]) { // Settings: the app's tab in the settings popup
       cleanup();
       expect((await show(<Page />)).length).toBeGreaterThan(0);

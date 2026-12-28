@@ -1,5 +1,5 @@
 import { t, locale } from "../i18n";
-import { axisNumber, money, percent, signed, toneOf } from "../format";
+import { axisNumber, dateText, money, percent, signed, toneOf } from "../format";
 import { Bars, Button, Card, Chip, Field, FieldRow, Heading, LineChart, Meter, ResizableRow, Select, SortPicker, Stack, StatTile, StatTiles, Table, Toned, type Column, type Sort } from "koi-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { convert, convertTransactions } from "../calc/fx";
@@ -245,7 +245,7 @@ export function Portfolio() {
   const bondColumns: Column<BondListRow>[] = [
     { key: "series", label: t("Series") },
     { key: "account", label: t("Account") },
-    { key: "purchaseDate", label: t("Bought") },
+    { key: "purchaseDate", label: t("Bought"), render: (bond) => dateText(bond.purchaseDate) },
     { key: "quantity", label: t("Quantity"), numeric: true },
     { key: "value", label: t("Value"), numeric: true, render: (bond) => `${money(bond.value)} ${bond.currency}` },
     { key: "interest", label: t("Interest"), numeric: true, render: interestOf },
@@ -262,7 +262,7 @@ export function Portfolio() {
         // On a phone: like the holdings, three short lines per bond.
         narrow={(bond) => ({
           title: bond.series,
-          subtitle: <>{bond.quantity.toLocaleString(locale())} · {bond.account} · {bond.purchaseDate}</>,
+          subtitle: <>{bond.quantity.toLocaleString(locale())} · {bond.account} · {dateText(bond.purchaseDate)}</>,
           value: `${money(bond.value)} ${bond.currency}`,
           detail: interestOf(bond),
           note: t("redeemed today"),

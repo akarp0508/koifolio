@@ -14,11 +14,13 @@ import { Tax } from "./pages/Tax";
 import { Transactions } from "./pages/Transactions";
 import { Company } from "./pages/Company";
 import { Instruments } from "./pages/Instruments";
+import { Events } from "./pages/Events";
 
 const pages = {
   portfolio: { label: "Portfolio", Page: Portfolio },
   transactions: { label: "Transactions", Page: Transactions },
   instruments: { label: "Instruments", Page: Instruments },
+  events: { label: "Events", Page: Events },
   tax: { label: "Tax", Page: Tax },
   bonds: { label: "Bonds", Page: Bonds },
   rules: { label: "Rules", Page: Rules },
@@ -43,7 +45,7 @@ export function App() {
   }, []);
   const { Page } = pages[page];
 
-  // On a phone the menu is a drawer: seven entries are too many for a bottom bar.
+  // On a phone the menu is a drawer: eight entries are too many for a bottom bar.
   return (
     <KoiShell nav={<Nav page={page} />} settings={<Settings />} phoneNav="drawer">
       <Language>
