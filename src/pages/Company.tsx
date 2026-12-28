@@ -1,13 +1,13 @@
 import { t, locale } from "../i18n";
 import { axisNumber, money, percent, signed, toneOf } from "../format";
 import { Button, CandleChart, Card, Chip, Heading, LineChart, ResizableRow, SortPicker, Stack, StatTile, StatTiles, Table, Tabs, type Sort } from "koi-ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { convertTransactions } from "../calc/fx";
 import { avgBuyPrice, valueHistory } from "../calc/positions";
 import { RecordModal, useCollection, useSingle } from "../data";
 import { useFx } from "../fx/FxRates";
 import { buildPortfolio } from "../portfolio/rows";
-import { useCloses } from "../prices/HistoryUpdates";
+import { useCloses, useFullHistory } from "../prices/HistoryUpdates";
 import { isStalePrice, priceAge, RiskLevel } from "../portfolio/display";
 import { useLayout } from "../portfolio/layout";
 import { parseTags } from "../portfolio/tags";
@@ -17,8 +17,9 @@ import { PlanModal } from "./PlanModal";
 import { TransactionModal, useTransactionList } from "./TransactionList";
 
 // How far back the price chart looks, in days; "all" is the whole stored history.
-const RANGES = [{ id: "1M", days: 31 }, { id: "3M", days: 92 }, { id: "1Y", days: 366 }, { id: "all", days: Infinity }];
-const daysAgo = (days: number) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+const RANGES = [{ id: "1M", days: 31 }, { id: "3M", days: 92 }, { id: "1Y", days: 366 }, { id: "3Y", days: 3 * 366 }, { id: "5Y", days: 5 * 366 }, { id: "all", days: Infinity }];
+// "" for "all": every date sorts after it (and Infinity days back is no valid date).
+const daysAgo = (days: number) => (days === Infinity ? "" : new Date(Date.now() - days * 86400000).toISOString().slice(0, 10));
 
 /** How far a plan's price is from the price now, as a chip: green above, red below. */
 function Distance({ to, from }: { to?: number; from?: number }) {
@@ -73,6 +74,9 @@ export function Company({ id }: { id: string }) {
   const priceCurrency = price?.currency ?? instrument?.currency ?? "";
   const avgPaid = avgBuyPrice(trades);
   const [range, setRange] = useState("3M");
+  // "All" means everything the source has, not just the five years kept for every instrument.
+  const askFullHistory = useFullHistory();
+  useEffect(() => { if (range === "all") askFullHistory(id); }, [range, id, askFullHistory]);
   const shownDays = days.filter((day) => day.date >= daysAgo(RANGES.find((choice) => choice.id === range)!.days));
   const [addingTrade, setAddingTrade] = useState(false);
   const [editingTrade, setEditingTrade] = useState<string>();
