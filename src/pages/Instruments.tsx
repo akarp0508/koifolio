@@ -28,9 +28,15 @@ export function Instruments() {
   const sectors = [...new Set(instruments.map((instrument) => instrument.sector).filter(Boolean))].sort();
 
   const query = search.trim().toLowerCase();
-  // Flat numbers, so price and held sort; a filter on text, sector and "held now".
+  // Flat numbers, so price, held and value sort; a filter on text, sector and "held now".
   const rows = instruments
-    .map((instrument) => ({ ...instrument, price: priceOf.get(instrument.id), priceValue: priceOf.get(instrument.id)?.price, held: held.get(instrument.id) ?? 0 }))
+    .map((instrument) => {
+      const price = priceOf.get(instrument.id);
+      const shares = held.get(instrument.id) ?? 0;
+      // What the holding is worth, in the price's currency; nothing when not held or not priced.
+      const value = price && shares > 1e-9 ? shares * price.price : undefined;
+      return { ...instrument, price, priceValue: price?.price, held: shares, value };
+    })
     .filter((row) => !query || [row.ticker, row.name, row.sector].some((text) => text?.toLowerCase().includes(query)))
     .filter((row) => !sector || row.sector === sector)
     .filter((row) => !heldOnly || row.held > 1e-9)
@@ -41,6 +47,7 @@ export function Instruments() {
   const priceText = (row: Row) => (row.price ? `${money(row.price.price)} ${row.price.currency}` : "");
   const ageOf = (row: Row) => (row.price ? <>{priceAge(row.price.fetchedAt)} {isStalePrice(row.price) && <Chip tone="warning">{t("stale")}</Chip>}</> : <Chip tone="warning">{t("no price")}</Chip>);
   const heldText = (row: Row) => (row.held > 1e-9 ? row.held.toLocaleString(locale()) : "");
+  const valueText = (row: Row) => (row.value !== undefined && row.price ? `${money(row.value)} ${row.price.currency}` : "");
 
   const columns: Column<Row>[] = [
     { key: "ticker", label: t("Ticker"), render: (row) => <><RiskLevel risk={row.risk} /> {row.ticker}</> },
@@ -49,6 +56,7 @@ export function Instruments() {
     { key: "tags", label: t("Tags"), render: (row) => <>{tagsOf(row)}</> },
     { key: "priceValue", label: t("Price"), numeric: true, render: (row) => <>{priceText(row)} {ageOf(row)}</> },
     { key: "held", label: t("Held"), numeric: true, render: heldText },
+    { key: "value", label: t("Value"), numeric: true, render: valueText },
   ];
 
   return (
