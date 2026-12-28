@@ -188,7 +188,10 @@ describe("screens with a made-up portfolio", () => {
     expect(ranges.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["1M", "3M", "1Y", "3Y", "5Y", "All"]);
     const firstDay = () => document.querySelector(".koi-chart-range span")?.textContent;
     act(() => { fireEvent.click(ranges.getByRole("tab", { name: "5Y" })); });
-    expect(firstDay()).toBe("2021-12-24"); // the five years every instrument keeps
+    expect(firstDay()).toBe("2021-12-20"); // five years back, from the five years and a week every instrument keeps
+    // The price never moves in the fake source; the 5-year return has a starting price thanks to the extra week.
+    const returns = [...screen.getByLabelText("Price change").children].map((item) => item.textContent);
+    expect(returns).toEqual(["3M+0.0%", "6M+0.0%", "1Y+0.0%", "3Y+0.0%", "5Y+0.0%"]);
     act(() => { fireEvent.click(ranges.getByRole("tab", { name: "All" })); });
     for (let round = 0; round < 10; round++) await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(firstDay()).toBe("2015-01-01"); // "All" fetched the rest, as far back as the source goes

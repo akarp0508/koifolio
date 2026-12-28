@@ -147,6 +147,7 @@ export const pl: Record<string, string> = {
   "Unit price": "Cena jedn.",
   "Unrealized gain": "Zysk niezrealizowany",
   Value: "Wartość",
+  "Price change": "Zmiana ceny",
   "Value over time": "Wartość w czasie",
   Weight: "Udział",
   "Weight in invested": "Udział w zainwestowanych",
