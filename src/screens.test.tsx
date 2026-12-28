@@ -200,19 +200,31 @@ describe("screens with a made-up portfolio", () => {
 
   it("Events lists upcoming events soonest first, then past ones, and opens one with its note", async () => {
     const events = data.records("events");
-    await events.create({ date: "2027-02-03", title: "Rate decision", instrumentId: "", note: "" });
-    await events.create({ date: "2027-01-15", title: "Results", instrumentId: ids.koia, note: "Watch the margin" });
-    await events.create({ date: "2026-12-10", title: "Dividend", instrumentId: ids.koia, note: "" });
-    await events.create({ date: "2026-12-20", endDate: "2026-12-28", title: "Subscription", instrumentId: "", note: "" }); // started, not over
+    await events.create({ date: "2027-02-03", title: "Rate decision", instrumentId: "", importance: "normal", note: "" });
+    await events.create({ date: "2027-01-15", title: "Results", instrumentId: ids.koia, importance: "important", note: "Watch the margin" });
+    await events.create({ date: "2026-12-10", title: "Dividend", instrumentId: ids.koia, importance: "very_important", note: "" });
+    await events.create({ date: "2026-12-20", endDate: "2026-12-28", title: "Subscription", instrumentId: "", importance: "normal", note: "" }); // started, not over
     // Only real days, and an end that isn't before the start, also for agents.
-    await expect(events.create({ date: "2027-02-30", title: "No such day", instrumentId: "", note: "" })).rejects.toThrow();
-    await expect(events.create({ date: "2027-03-02", endDate: "2027-03-01", title: "Backwards", instrumentId: "", note: "" })).rejects.toThrow();
+    await expect(events.create({ date: "2027-02-30", title: "No such day", instrumentId: "", importance: "normal", note: "" })).rejects.toThrow();
+    await expect(events.create({ date: "2027-03-02", endDate: "2027-03-01", title: "Backwards", instrumentId: "", importance: "normal", note: "" })).rejects.toThrow();
     await show(<pages.Events />);
     const sections = [...document.querySelectorAll("tbody")].map((body) => [...body.querySelectorAll("tr")].map((row) => row.textContent));
-    expect(sections).toEqual([["20/12/2026 – 28/12/2026Subscription", "15/01/2027KOIAResults", "03/02/2027Rate decision"], ["10/12/2026KOIADividend"]]); // dates in the language's form
+    expect(sections).toEqual([["20/12/2026 – 28/12/2026Subscription", "15/01/2027KOIA! Results", "03/02/2027Rate decision"], ["10/12/2026KOIA!!! Dividend"]]); // dates in the language's form
     expect(document.body.textContent).not.toContain("Watch the margin"); // the note shows only when the event is opened
     act(() => { fireEvent.click(screen.getAllByText("Results")[0]); });
     expect((screen.getByLabelText("Note") as HTMLTextAreaElement).value).toBe("Watch the margin");
+  });
+
+  it("Company lists its own events, upcoming first, and adds one for itself", async () => {
+    const events = data.records("events");
+    await events.create({ date: "2026-12-10", title: "Dividend", instrumentId: ids.koia, importance: "normal", note: "" });
+    await events.create({ date: "2027-01-15", title: "Results", instrumentId: ids.koia, importance: "normal", note: "" });
+    await events.create({ date: "2027-01-10", title: "Rate decision", instrumentId: "", importance: "normal", note: "" }); // general: not on the page
+    await show(<Company id={ids.koia} />);
+    const card = screen.getByRole("heading", { name: "Events" }).closest(".koi-card")!;
+    expect([...card.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual(["15/01/2027Results", "10/12/2026Dividend"]);
+    act(() => { fireEvent.click(within(card as HTMLElement).getByRole("button", { name: "Add event" })); });
+    expect((screen.getByLabelText("Instrument") as HTMLSelectElement).value).toBe(ids.koia); // filled in
   });
 
   it("Company shows the note as Markdown and edits it as plain text in a modal", async () => {

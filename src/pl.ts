@@ -181,4 +181,8 @@ export const pl: Record<string, string> = {
   "Purchase date": "Data zakupu",
   "Until (optional, for several days)": "Do (opcjonalnie, dla kilku dni)",
   "The end is before the start": "Koniec jest przed początkiem",
+  Importance: "Ważność",
+  important: "ważne",
+  normal: "zwykłe",
+  "very important": "bardzo ważne",
 };
