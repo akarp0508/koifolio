@@ -11,7 +11,8 @@ It is built on [koi-core](https://github.com/akarp0508/koi-core) (data, sync and
 - **Prices:** fetched automatically (Polish and US markets, from bankier), with how old each price is; a price can also be set by hand. Daily history is kept for charts.
 - **Currencies:** NBP exchange rates; totals in a base currency, and each purchase converted at the rate of its day, so currency gains show separately.
 - **Dashboard:** value over time against what you paid in, 1D to 1Y changes, breakdowns by sector and risk, filters by account and tag, and a list of what needs attention.
-- **Company pages:** price candles with your average buy price, your holding's value against its cost, a plan per account (target, stop, risk), a Markdown note and the trades.
+- **Company pages:** price candles with your average buy price, your holding's value against its cost, a plan per account (target, stop, risk), a Markdown note, your events and the trades. Price history goes back five years, longer on demand.
+- **Events:** your own dated events (earnings, ex-dividend dates, reminders) with an importance level, in a tab and on the company page.
 - **Rules:** e.g. no company above a share of the portfolio, or at least a share in low risk.
 - **Polish retail bonds** (TOS, ROS, EDO, ROD, COI, ROR, DOR, OTS), valued from their terms.
 - **Tax estimate** for a year: sales and dividends, by tax rate.
@@ -19,6 +20,10 @@ It is built on [koi-core](https://github.com/akarp0508/koi-core) (data, sync and
 - English and Polish.
 
 It is a personal tool and an estimate, not financial or tax advice.
+
+## Download
+
+Get the latest build for your system (Linux, Windows, macOS, Android) from the [Releases page](https://github.com/akarp0508/koifolio/releases). The desktop builds are not code-signed, so Windows and macOS warn on the first start. On Android, install the APK; updates must come from the same release key.
 
 ## Where the data lives
 
@@ -46,9 +51,9 @@ npm run android:build -- --apk --debug --target aarch64     # a standalone APK
 
 ## Releases
 
-Pushing a tag like `v0.1.0` runs the Release workflow: it builds Linux (AppImage, .deb, .rpm), Windows (.msi, .exe), macOS (.dmg) and Android (.apk) and puts them in a draft GitHub release, to check and publish by hand. Run by hand from the Actions tab, it only builds and keeps the files on the run. The version comes from `package.json`.
+Pushing a tag like `v0.2.0` runs the Release workflow: it builds Linux (AppImage, .deb, .rpm), Windows (.msi, .exe), macOS (.dmg) and Android (.apk) and puts them in a draft GitHub release, to check and publish by hand. Run by hand from the Actions tab, it only builds and keeps the files on the run. The version comes from `package.json`.
 
-The Android APK is signed with the app's release key from the repository secrets: `KOI_ANDROID_KEYSTORE_BASE64` (the keystore, base64), `KOI_ANDROID_KEYSTORE_PASSWORD`, `KOI_ANDROID_KEY_ALIAS` and `KOI_ANDROID_KEY_PASSWORD`. Every update must be signed with the same key. The desktop builds are not code-signed yet, so Windows and macOS warn before the first start.
+The Android APK is signed with the app's release key from the repository secrets: `KOI_ANDROID_KEYSTORE_BASE64` (the keystore, base64), `KOI_ANDROID_KEYSTORE_PASSWORD`, `KOI_ANDROID_KEY_ALIAS` and `KOI_ANDROID_KEY_PASSWORD`. Every update must be signed with the same key. The desktop builds are not code-signed, so Windows and macOS warn before the first start.
 
 ## License
 
