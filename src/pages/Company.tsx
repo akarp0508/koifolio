@@ -1,5 +1,5 @@
 import { t, locale } from "../i18n";
-import { money, percent, signed, toneOf } from "../format";
+import { axisNumber, money, percent, signed, toneOf } from "../format";
 import { Button, CandleChart, Card, Chip, Heading, LineChart, ResizableRow, SortPicker, Stack, StatTile, StatTiles, Table, Tabs, type Sort } from "koi-ui";
 import { useMemo, useState } from "react";
 import { convertTransactions } from "../calc/fx";
@@ -132,6 +132,7 @@ export function Company({ id }: { id: string }) {
               label={`${t("Price")} ${instrument.ticker}`}
               candles={shownDays}
               format={money}
+              tickFormat={axisNumber}
               reference={avgPaid === undefined ? undefined : { value: avgPaid, name: t("Avg cost") }}
               names={{ open: t("Open"), high: t("High"), low: t("Low"), close: t("Close") }}
               fill
@@ -150,6 +151,8 @@ export function Company({ id }: { id: string }) {
               reference={values.map((point) => ({ x: point.date, y: point.cost }))}
               names={{ line: t("Value"), reference: t("Cost"), difference: t("Gain") }}
               format={money}
+              tickFormat={axisNumber}
+              fromZero
               fill
             />
           </Stack>
