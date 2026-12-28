@@ -3,7 +3,7 @@ import { Button, Chip, Field, FieldRow, Heading, Meter, Select, SortPicker, Stat
 import { useState } from "react";
 import { BOND_SERIES, bondTerm, valueBond } from "../calc/bonds";
 import { RecordModal, useCollection } from "../data";
-import { money, percent, signed, toneOf } from "../format";
+import { dateText, money, percent, signed, toneOf } from "../format";
 
 type Editing = { id: string } | "new" | null;
 
@@ -40,13 +40,13 @@ export function Bonds() {
     </>
   );
   const rateText = (row: Row) => (row.rateNow === undefined ? "" : `${row.rateNow.toLocaleString(locale(), { minimumFractionDigits: 2 })}%`);
-  const termOf = (row: Row) => <>{row.matures} <Meter share={row.passed} text={percent(row.passed)} /></>;
+  const termOf = (row: Row) => <>{dateText(row.matures)} <Meter share={row.passed} text={percent(row.passed)} /></>;
 
   const columns: Column<Row>[] = [
     { key: "series", label: t("Series") },
     { key: "accountId", label: t("Account"), render: (row) => accountNames.get(row.accountId) ?? "?" },
     { key: "quantity", label: t("Quantity"), numeric: true },
-    { key: "purchaseDate", label: t("Bought") },
+    { key: "purchaseDate", label: t("Bought"), render: (row) => dateText(row.purchaseDate) },
     { key: "rateNow", label: t("Rate now"), numeric: true, render: rateText },
     { key: "matures", label: t("Matures"), numeric: true, render: termOf }, // right-aligned with its neighbours
     { key: "value", label: t("Value"), numeric: true, render: (row) => amount(row, row.value) },
@@ -88,7 +88,7 @@ export function Bonds() {
         narrow={(row) => ({
           title: <>{row.series} · {accountNames.get(row.accountId) ?? "?"}</>,
           value: amount(row, row.value),
-          subtitle: <>{row.quantity.toLocaleString(locale())} · {t("bought")} {row.purchaseDate}</>,
+          subtitle: <>{row.quantity.toLocaleString(locale())} · {t("bought")} {dateText(row.purchaseDate)}</>,
           detail: interestOf(row),
           note: row.rateNow === undefined ? "" : `${rateText(row)} ${t("now")}`,
           noteDetail: termOf(row),
@@ -104,7 +104,7 @@ export function Bonds() {
             series: { label: t("Series"), options: Object.keys(BOND_SERIES).map((series) => ({ value: series, label: series })) },
             accountId: { label: t("Account"), options: accounts.map((account) => ({ value: account.id, label: account.name })) },
             quantity: { label: t("Quantity") },
-            purchaseDate: { label: t("Purchase date (YYYY-MM-DD)") },
+            purchaseDate: { label: t("Purchase date") },
             rates: { label: t("Yearly rates in percent, comma-separated (the last one repeats; OTS: one rate)") },
             earlyFee: { label: t("Early redemption fee per bond (TOS: 1.00 from Sep 2024, 0.70 before)") },
             affectsBalance: { label: t("The purchase reduced the account's cash") },

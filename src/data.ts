@@ -1,4 +1,5 @@
 import { documents, records, series, single } from "koi-core";
+import { t } from "./i18n";
 import { createKoiApp } from "koi-core/app";
 import { z } from "zod";
 import { tools } from "./tools";
@@ -31,7 +32,7 @@ export const transactionTypes = ["buy", "sell", "dividend", "deposit", "withdraw
 // deposit/withdrawal/fee/opening: amount. split: instrument, ratio (shares after per share before, 10 for a 1:10 split).
 export const transactionSchema = z.object({
   type: z.enum(transactionTypes),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), // YYYY-MM-DD
+  date: z.iso.date(), // YYYY-MM-DD and a real day, also when an agent writes it
   accountId: z.string().min(1),
   instrumentId: z.string().optional(),
   quantity: z.number().optional(),
@@ -92,11 +93,23 @@ export const bondSchema = z.object({
   series: z.enum(["TOS", "ROS", "EDO", "ROD", "COI", "ROR", "DOR", "OTS"]),
   accountId: z.string().min(1),
   quantity: z.number().int().positive(),
-  purchaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  purchaseDate: z.iso.date(),
   rates: z.string().min(1), // yearly rates in percent, comma-separated
   earlyFee: z.number().min(0).optional(), // per bond, for redeeming early
   affectsBalance: z.boolean().default(true), // the purchase reduced the account's cash
 });
+
+// Something dated you want to remember, e.g. results day: about one instrument, or general when `instrumentId` is "".
+// One day, or several up to `endDate` (e.g. a subscription period).
+export const eventSchema = z
+  .object({
+    date: z.iso.date(), // YYYY-MM-DD and a real day (no 30 February), also when an agent writes it
+    endDate: z.iso.date().optional(),
+    title: z.string().min(1),
+    instrumentId: z.string().default(""),
+    note: z.string().default(""),
+  })
+  .refine((event) => !event.endDate || event.endDate >= event.date, { path: ["endDate"], error: () => t("The end is before the start") });
 
 export const collections = {
   accounts: records(accountSchema),
@@ -110,6 +123,7 @@ export const collections = {
   plans: records(planSchema),
   rules: records(ruleSchema),
   bonds: records(bondSchema),
+  events: records(eventSchema),
 };
 
 export const app = createKoiApp({
@@ -123,7 +137,7 @@ export const app = createKoiApp({
   about:
     "A local portfolio tracker. Accounts hold transactions (buy, sell, dividend, deposit, withdrawal, fee, opening balance) that point to instruments by id. " +
     "Cash and positions are calculated from transactions, never stored. Prices are the latest fetched price per instrument. Notes are one Markdown document per instrument (id = instrument id).",
-  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", plans: "write", rules: "write", bonds: "write", prices: false, settings: false, history: false, fx: false },
+  tools: { ...tools, accounts: "write", instruments: "write", transactions: "write", notes: "write", plans: "write", rules: "write", bonds: "write", events: "write", prices: false, settings: false, history: false, fx: false },
 });
 
 export const { start, KoiShell, useCollection, useSingle, useDocuments, useSeries, useLanguage, RecordModal, fetch } = app;

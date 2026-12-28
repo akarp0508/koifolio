@@ -3,7 +3,7 @@ import { Chip, Toned, type Column, type ListItem } from "koi-ui";
 import { type MouseEvent } from "react";
 import { cashChange, sharesForDividend, type Tx } from "../calc/positions";
 import { RecordModal, useCollection } from "../data";
-import { money, signed, toneOf } from "../format";
+import { dateText, money, signed, toneOf } from "../format";
 
 // Money in is the gain colour, money out the loss colour; trades themselves stay neutral, a split stands out.
 const TYPE_TONE: Record<Tx["type"], "gain" | "loss" | "warning" | "neutral"> = {
@@ -65,7 +65,7 @@ export function useTransactionList(transactions: TransactionRecord[]) {
   };
 
   const columns: Column<Row>[] = [
-    { key: "date", label: t("Date") },
+    { key: "date", label: t("Date"), render: (tx) => dateText(tx.date) },
     { key: "type", label: t("Type"), render: typeOf },
     { key: "accountId", label: t("Account"), render: (tx) => accountNames.get(tx.accountId) ?? "?" },
     { key: "instrumentId", label: t("Instrument"), render: instrumentOf },
@@ -79,7 +79,7 @@ export function useTransactionList(transactions: TransactionRecord[]) {
   const narrow = (tx: Row): ListItem => ({
     title: <>{instrumentOf(tx)} {typeOf(tx)}</>,
     value: cashOf(tx),
-    subtitle: <>{tx.date} · {accountNames.get(tx.accountId) ?? "?"}</>,
+    subtitle: <>{dateText(tx.date)} · {accountNames.get(tx.accountId) ?? "?"}</>,
     detail: detailOf(tx),
     noteDetail: noteOf(tx),
   });
@@ -107,7 +107,7 @@ export function TransactionModal({ record, initial, onClose }: { record?: Transa
         const is = (types: TxType[]) => !!type && types.includes(type);
         return {
           type: { label: t("Type"), options: TYPES.map((value) => ({ value, label: t(value) })) },
-          date: { label: t("Date (YYYY-MM-DD)") },
+          date: { label: t("Date") },
           accountId: { label: t("Account"), options: accounts.map((account) => ({ value: account.id, label: account.name })) },
           instrumentId: { label: t("Instrument"), unused: !is(WITH_INSTRUMENT), options: [...instruments].sort((a, b) => a.ticker.localeCompare(b.ticker)).map((instrument) => ({ value: instrument.id, label: instrument.ticker })) },
           quantity: { label: t("Quantity"), unused: !is(TRADES) },
