@@ -42,7 +42,9 @@ async function fakeFetch(input: string | URL | Request): Promise<Response> {
   if (url.pathname.endsWith("/investor-chart/")) return json({ data: [{ currency: HEADERS[query.get("symbols") ?? ""]?.currency }] });
   if (url.pathname.includes("-chart/")) {
     const header = HEADERS[query.get("symbols") ?? ""];
-    const from = new Date(Number(query.get("date_from"))).toISOString().slice(0, 10);
+    // Like the real source, its history starts at some point (here 2015), however early the app asks.
+    const asked = new Date(Number(query.get("date_from"))).toISOString().slice(0, 10);
+    const from = asked < "2015-01-01" ? "2015-01-01" : asked;
     const to = new Date(Number(query.get("date_to"))).toISOString().slice(0, 10);
     return json({ main: weekdays(from, to).map((date) => [Date.parse(`${date}T15:00:00Z`), header.close, header.close, header.close, header.close]) });
   }
@@ -178,6 +180,18 @@ describe("screens with a made-up portfolio", () => {
     expect(within(screen.getByRole("tablist", { name: "Account" })).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Main"]);
     expect(text).toContain("No plan yet.");
 
+  });
+
+  it("Company's price chart shows every range, All included", async () => {
+    await show(<Company id={ids.koia} />);
+    const ranges = within(screen.getByRole("tablist", { name: "Range" }));
+    expect(ranges.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["1M", "3M", "1Y", "3Y", "5Y", "All"]);
+    const firstDay = () => document.querySelector(".koi-chart-range span")?.textContent;
+    act(() => { fireEvent.click(ranges.getByRole("tab", { name: "5Y" })); });
+    expect(firstDay()).toBe("2021-12-24"); // the five years every instrument keeps
+    act(() => { fireEvent.click(ranges.getByRole("tab", { name: "All" })); });
+    for (let round = 0; round < 10; round++) await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(firstDay()).toBe("2015-01-01"); // "All" fetched the rest, as far back as the source goes
   });
 
   it("Company shows the note as Markdown and edits it as plain text in a modal", async () => {
